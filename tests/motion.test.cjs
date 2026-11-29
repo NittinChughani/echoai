@@ -1,0 +1,34 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+test('native motion assets and accessibility guards are present',()=>{
+ const h=read('docs/index.html'),css=read('docs/motion.css');
+ for(const s of ['motion.css','motion.js'])assert.equal(h.split('./'+s+'?v=1').length,2);
+ assert.ok(h.indexOf('./motion.js')<h.indexOf('./app.js'));
+ assert.match(css,/@media screen and \(prefers-reduced-motion:no-preference\)/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/@media print/);
+ assert.doesNotMatch(css,/display\s*:\s*none|visibility\s*:\s*hidden|pointer-events\s*:/);
+});
+test('new turns, first text and final actions animate without replaying history or changing messages',()=>{
+ const calls=[],listeners={};
+ const reduced={matches:false,addEventListener(n,cb){listeners[n]=cb;}};
+ const document={hidden:false,documentElement:{classList:{toggle(){}}},getElementById:()=>null,addEventListener(){}};
+ const window={addEventListener(){}};
+ vm.runInNewContext(read('docs/motion.js'),{document,window,matchMedia:q=>q==='print'?{matches:false,addEventListener(){}}:reduced,setTimeout,clearTimeout});
+ const node=tag=>({isConnected:true,getClientRects:()=>[{}],animate(){calls.push(tag);return{cancel(){calls.push('cancel');},addEventListener(){}}}});
+ const row=()=>({querySelector:s=>node(s)});
+ const old={role:'user',content:'old',status:'done'},chat={messages:[old]},container={children:[row()]};
+ const m=window.EchoMotion;m.messages(chat,container);assert.deepEqual(calls,[]);
+ const user={role:'user',content:'question',status:'done'},answer={role:'assistant',content:'',status:'loading'};
+ chat.messages.push(user,answer);container.children.push(row(),row());
+ m.messages(chat,container,true);assert.deepEqual(calls,['.message-body','.message-avatar','.message-body','.message-avatar']);
+ answer.content='First';const content=node('first-text');m.stream(answer,content);
+ answer.content+=' second';m.stream(answer,content);assert.equal(calls.filter(x=>x==='first-text').length,1);
+ answer.status='done';m.messages(chat,container);assert.equal(calls.at(-1),'.message-actions');
+ const before=calls.length;m.messages(chat,container);m.messages(null,container);m.messages(chat,container);assert.equal(calls.length,before);
+ assert.equal(answer.content,'First second');assert.equal(old.content,'old');
+ reduced.matches=true;listeners.change();assert.ok(calls.includes('cancel'));
+ const n=calls.length;const next={role:'assistant',content:'',status:'loading'};chat.messages.push(next);container.children.push(row());m.messages(chat,container,true);assert.equal(calls.length,n);
+});

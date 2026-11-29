@@ -1,0 +1,63 @@
+/* ECHO Motion — soft, purposeful, native UI motion. */
+:root{--echo-fast:150ms;--echo-mid:260ms;--echo-ease:cubic-bezier(.22,1,.36,1)}
+@media screen and (prefers-reduced-motion:no-preference){
+ .welcome:not([hidden]) .hero-orbit{animation:echo-orbit-in 680ms var(--echo-ease)}
+ .welcome:not([hidden]) .orbit-center{animation:echo-orbit-center 800ms var(--echo-ease)}
+ .welcome:not([hidden]) .orbit-satellite{animation:echo-arc 880ms var(--echo-ease)}
+ .welcome:not([hidden]) .hero-eyebrow{animation:echo-lift 320ms var(--echo-ease)}
+ .welcome:not([hidden]) h1{animation:echo-copy 480ms var(--echo-ease)}
+ .welcome:not([hidden]) .hero-description{animation:echo-copy 550ms var(--echo-ease)}
+ .welcome:not([hidden]) .suggestion{animation:echo-card 560ms var(--echo-ease)}
+ .welcome:not([hidden]) .suggestion:nth-child(2){animation-duration:610ms}
+ .welcome:not([hidden]) .suggestion:nth-child(3){animation-duration:660ms}
+ .welcome:not([hidden]) .suggestion:nth-child(4){animation-duration:710ms}
+ .brand-row .logo-mark{animation:echo-orbit-center 600ms var(--echo-ease)}
+ .new-chat,.icon-btn,.suggestion,.file-tool-button,.workspace-summary,.workspace-minimize,.file-small-btn,.attachment-name,.attachment-remove,.chat-entry,.entry-delete,.message-action,.code-copy,.primary-btn,.secondary-btn,.appearance-switch,.send-button,.stop-button,.model-help-button{
+  transition:scale var(--echo-fast) var(--echo-ease),background-color var(--echo-fast) ease,border-color var(--echo-fast) ease,color var(--echo-fast) ease,box-shadow var(--echo-mid) ease
+ }
+ button:not(:disabled):active:is(.new-chat,.icon-btn,.suggestion,.file-tool-button,.workspace-summary,.workspace-minimize,.file-small-btn,.attachment-name,.attachment-remove,.chat-entry,.entry-delete,.message-action,.code-copy,.primary-btn,.secondary-btn,.appearance-switch,.send-button,.stop-button,.model-help-button){scale:.976 .955}
+ .suggestion-arrow,.suggestion-icon,.new-chat>svg,.file-tool-button>svg{transition:translate var(--echo-mid) var(--echo-ease),rotate var(--echo-mid) var(--echo-ease)}
+ @media(hover:hover) and (pointer:fine){
+  .suggestion:hover .suggestion-arrow{translate:3px 0}
+  .suggestion:hover .suggestion-icon{translate:0 -2px}
+  .new-chat:hover>svg{rotate:10deg}
+  .file-tool-button:hover>svg{rotate:-7deg}
+ }
+ .composer{transition:border-color 180ms ease,box-shadow 230ms ease}
+ .composer.drop-active{transition:border-color 160ms ease,background-color 160ms ease}
+ .appearance-thumb,.workspace-chevron{transition:transform 280ms var(--echo-ease)}
+ .send-button:not(:disabled):not([hidden]) svg{transition:translate var(--echo-fast) var(--echo-ease)}
+ .send-button:not(:disabled):hover svg{translate:0 -2px}
+ .stop-button:not([hidden]){animation:echo-control 220ms var(--echo-ease)}
+ .sidebar-scrim:not([hidden]){animation:echo-backdrop 220ms ease-out}
+ @media(max-width:850px){.sidebar{transition:transform 280ms var(--echo-ease)}}
+ #attachment-panel:not([hidden]){animation:echo-lift 250ms var(--echo-ease)}
+ #attachment-details:not([hidden]){animation:echo-lift 250ms var(--echo-ease)}
+ dialog[open]{animation:echo-dialog 290ms var(--echo-ease)}
+ dialog[open]::backdrop{animation:echo-backdrop 200ms ease-out}
+ #model-guide[open] .model-guide-body{animation:echo-lift 200ms var(--echo-ease)}
+ #lens-visual:not([hidden]){animation:echo-lift 220ms var(--echo-ease)}
+ .toast{transition:opacity 200ms ease,transform 290ms var(--echo-ease)}
+ .thinking-dots i{animation:echo-thinking 1.2s ease-in-out infinite}
+ .thinking-dots i:nth-child(2){animation-delay:.14s}
+ .thinking-dots i:nth-child(3){animation-delay:.28s}
+ html.echo-motion-paused .thinking-dots i{animation-play-state:paused}
+ html.echo-theme-motion body,html.echo-theme-motion .sidebar,html.echo-theme-motion .topbar,html.echo-theme-motion .composer,html.echo-theme-motion .suggestion,html.echo-theme-motion .search-box,html.echo-theme-motion .privacy-card,html.echo-theme-motion .file-dialog,html.echo-theme-motion .settings-dialog,html.echo-theme-motion .workspace-summary,html.echo-theme-motion .attachment-chip,html.echo-theme-motion .message-content,html.echo-theme-motion .model-select-wrap,html.echo-theme-motion .appearance-switch{
+  transition:background-color 230ms ease,border-color 230ms ease,color 180ms ease,box-shadow 230ms ease
+ }
+ @keyframes echo-lift{from{translate:0 5px}to{translate:0 0}}
+ @keyframes echo-copy{from{translate:0 10px}to{translate:0 0}}
+ @keyframes echo-card{from{translate:0 9px;scale:.992}to{translate:0 0;scale:1}}
+ @keyframes echo-orbit-in{0%{scale:.94;translate:0 6px}24%{scale:1.005 .985;translate:0 8px}72%{scale:1.018;translate:0 -2px}100%{scale:1;translate:0 0}}
+ @keyframes echo-orbit-center{0%{scale:.88}68%{scale:1.045}100%{scale:1}}
+ @keyframes echo-arc{0%{translate:-15px -8px}32%{translate:-8px -10px}66%{translate:1px -5px}100%{translate:0 0}}
+ @keyframes echo-control{0%{scale:.92}65%{scale:1.025}100%{scale:1}}
+ @keyframes echo-dialog{from{translate:0 9px;scale:.99}to{translate:0 0;scale:1}}
+ @keyframes echo-backdrop{from{opacity:.8}to{opacity:1}}
+ @keyframes echo-thinking{0%,60%,100%{opacity:.42;translate:0 0;scale:1}30%{opacity:1;translate:0 -3px;scale:1.1}}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ button:active{scale:1!important}
+}
+@media print{*,*::before,*::after{animation:none!important;transition:none!important;translate:none!important;scale:none!important;rotate:none!important}}
