@@ -101,7 +101,13 @@ The production configuration uses **Cloudflare Workers AI**. The website retries
 
 ## Development checks
 
-Run `node --test tests/file-engine.test.cjs` with Node.js 20+ for deterministic checks of text ingestion, file selection, context limits, source IDs and workflows. These checks do not exercise browser-only parsing libraries or live AI inference.
+Run the dependency-free unit tests with Node.js 20+:
+
+```bash
+node --test tests/*.test.cjs
+```
+
+These cover text ingestion, file selection, context limits, source IDs, workflows and state-aware motion. The [automated validation workflow](.github/workflows/motion.yml) also runs Chromium browser checks for chat streaming, interruption and errors, real local text attachments, workspace controls, theme persistence, mobile navigation and reduced motion. Browser tests use mocked AI responses; they do not consume live model quotas or establish live inference availability.
 
 ## Run your own copy
 
@@ -121,15 +127,20 @@ echoai/
 ├── docs/
 │   ├── index.html         # Website
 │   ├── styles.css         # Visual design and responsive styling
+│   ├── motion.css         # Native motion and accessibility rules
+│   ├── motion.js          # State-aware conversation and workspace effects
 │   ├── app.js             # Chat interface and logic
 │   ├── file-engine.js     # Local file parsing and context selection
 │   ├── file-workspace.js  # Attach, Lens, Focus, Trace, Replay interface
 │   ├── config.js          # AI provider configuration
-│   └── favicon.svg        # Website icon
+│   ├── favicon.svg        # Website icon
+│   └── MOTION.md          # Motion design and verification
 ├── assets/
 │   └── echo-banner.svg    # README artwork
 ├── cloudflare/
 │   └── worker.js          # Cloudflare AI backend
+├── tests/                 # File-engine, motion and browser checks
+├── .github/workflows/     # Automated validation
 ├── OPTIONAL_CLOUDFLARE_BACKUP.md
 ├── LICENSE
 └── README.md
