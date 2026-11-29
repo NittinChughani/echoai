@@ -6,7 +6,7 @@
   const libraryByChat=new Map();let activeKey='draft';
   // Keep the composer compact unless the visitor explicitly opens file controls.
   let expanded=false;
-  function setExpanded(value){expanded=Boolean(value);render();}
+  function setExpanded(value){const next=Boolean(value),changed=next!==expanded;expanded=next;render();if(changed)window.EchoMotion?.workspace(expanded);}
   const replayKey='echo-replay-v1';
   let workflows=[];try{const data=JSON.parse(localStorage.getItem(replayKey)||'[]');if(Array.isArray(data))workflows=data.filter(F.validWorkflow).slice(0,30);}catch{}
   const button=(label,fn,cls='file-small-btn')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.addEventListener('click',fn);return b;};

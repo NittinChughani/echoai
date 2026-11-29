@@ -44,6 +44,10 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 | **Two AI modes** — ECHO Quick and ECHO Balanced | **Markdown export** — take a conversation with you |
 | **Smart recovery** — automatic retry for temporary connection failures | **Optional model fallback** — clearly labeled responses and manual retry |
 
+### ECHO Motion
+
+Subtle, state-aware motion for the welcome screen, conversation turns, first streamed content, model selection, file workspace, dialogs, mobile navigation and Dark/Light switching. No artificial typing delays or reanimation of saved chat history. Native browser effects respect reduced motion and do not alter the AI provider or file processing. See [motion design and tests](docs/MOTION.md).
+
 ### ECHO File Intelligence
 
 Attach up to four files (12 MB each) with the paperclip, drag and drop, or paste an image. PDFs, DOCX, PPTX, XLSX, CSV, common code/text formats, PNG, JPG and WEBP are supported. Files are parsed locally using PDF.js, JSZip and Tesseract.js loaded on demand from version-pinned CDN URLs; files are not uploaded to a storage service.

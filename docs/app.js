@@ -280,20 +280,21 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     return el;
   }
   function scrollBottom() { els.view.scrollTop = els.view.scrollHeight; }
-  function renderMessages() {
+  function renderMessages(newTurn=false) {
     const chat = activeChat();
     els.messages.replaceChildren();
-    if (!chat) return;
+    if (!chat) {window.EchoMotion?.messages(null,els.messages);return;}
     chat.messages.forEach((m, i) => els.messages.append(messageNode(m, i, chat.messages)));
+    window.EchoMotion?.messages(chat,els.messages,newTurn);
     requestAnimationFrame(scrollBottom);
   }
-  function renderAll() {
+  function renderAll(newTurn=false) {
     const chat = activeChat();
     els.title.textContent = chat?.title || 'New conversation';
     els.welcome.hidden = !!chat;
     els.view.hidden = !chat;
     renderHistory();
-    renderMessages();
+    renderMessages(newTurn);
     updateSend();
   }
   function resizeInput() {
@@ -367,7 +368,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const last = els.messages.lastElementChild;
     if (!last) return;
     const content = last.querySelector('.message-content');
-    if (content) content.innerHTML = markdown(target.content);
+    if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);}
     scrollBottom();
   }
   class ChatFailure extends Error {
@@ -487,7 +488,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       .slice(-14).map(m=>({role:m.role,content:m.content.slice(0,6500)}));
     if(packet&&requestMessages.length)requestMessages.at(-1).content=packet.prompt;
     chat.messages.push(target);
-    renderAll();
+    renderAll(true);
     try{
       if(useCloudflare&&!isValidApi)throw new ChatFailure('The website owner must configure the AI backend.');
       if(packet?.image&&!useCloudflare)throw new ChatFailure('Image vision requires the Cloudflare backend.');
