@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=compact-workspace-1">
-  <link rel="stylesheet" href="./motion.css?v=1">
+  <link rel="stylesheet" href="./styles.css?v=studio-2">
+  <link rel="stylesheet" href="./motion.css?v=studio-2">
   <script src="./config.js"></script>
-  <script defer src="./motion.js?v=1"></script>
+  <script defer src="./motion.js?v=studio-2"></script>
   <script defer src="./file-engine.js?v=2"></script>
   <script defer src="./file-workspace.js?v=motion-1"></script>
-  <script defer src="./app.js?v=motion-1"></script>
+  <script defer src="./app.js?v=studio-2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -83,7 +83,7 @@
           <span class="topbar-crumb">Workspace</span><svg class="crumb-arrow"><use href="#i-chev"/></svg><span class="topbar-page" id="current-title">New conversation</span>
         </div>
         <div class="topbar-actions">
-          <div class="presence-pill" title="Powered by hosted open-weight models"><span class="presence-light"></span> Free cloud AI</div>
+          <div class="presence-pill" data-state="checking" role="status" title="Checking connection"><span class="presence-light" aria-hidden="true"></span><span id="presence-label">Connecting…</span></div>
           <button type="button" class="appearance-switch" id="theme-toggle" role="switch" aria-checked="true" title="Switch between Dark and Light mode" aria-label="Dark mode"><svg class="appearance-sun" aria-hidden="true"><use href="#i-sun"/></svg><span class="appearance-thumb" aria-hidden="true"></span><svg class="appearance-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
           <span class="guest-pill"><span class="guest-avatar">G</span><span>Guest</span><span class="guest-check">✓</span></span>
         </div>
@@ -131,7 +131,15 @@
               <div class="composer-left">
                 <button type="button" id="attach-button" class="file-tool-button" title="Attach files (PDF, documents, code, images)" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12 20.5a5 5 0 0 1-7-7L15 3.5a3.5 3.5 0 0 1 5 5L9.5 19a2 2 0 0 1-3-3l9-9"/></svg></button>
                 <button type="button" id="replay-button" class="file-tool-button" title="ECHO Replay workflows" aria-label="Open ECHO Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h10a4 4 0 0 1 0 8H6m3-11L6 7l3 3m6 8 3-3-3-3"/></svg></button>
-                <label class="model-select-wrap"><span class="sr-only">Choose AI model</span><select id="model-select"><option value="balanced">ECHO Balanced</option><option value="quick">ECHO Quick</option></select><svg><use href="#i-chevron-down"/></svg></label><button class="model-help-button" id="model-info" type="button" title="Learn about ECHO Quick and Balanced" aria-label="What are ECHO Quick and Balanced?">?</button>
+                <div class="model-select-wrap" id="model-picker" data-mode="balanced">
+ <select id="model-select" hidden aria-hidden="true" tabindex="-1"><option value="balanced">ECHO Balanced</option><option value="quick">ECHO Quick</option></select>
+ <button type="button" id="model-trigger" class="model-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-options" aria-label="Choose AI model: ECHO Balanced"><span class="model-trigger-art"><svg class="balanced-symbol" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><svg class="quick-symbol" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg></span><span id="model-trigger-label">ECHO Balanced</span><svg class="model-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+ <div id="model-options" class="model-popover" role="listbox" aria-label="ECHO models" hidden>
+ <div class="model-popover-head" role="presentation"><strong>CHOOSE YOUR MODEL</strong><small>Two ways to think.</small></div>
+ <button type="button" class="model-option" role="option" aria-selected="false" tabindex="-1" data-model="quick"><span class="model-art quick-art"><svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg></span><span class="model-copy"><strong>ECHO Quick</strong><small>Everyday questions &amp; fast drafts</small><span>Lightweight · responsive</span></span><span class="model-check"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+ <button type="button" class="model-option" role="option" aria-selected="true" tabindex="-1" data-model="balanced"><span class="model-art balanced-art"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="model-copy"><strong>ECHO Balanced</strong><small>Detailed explanations &amp; complex tasks</small><span>More depth · vision-capable</span></span><span class="model-check"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+ <div class="model-popover-foot" role="presentation">Your choice applies to the next reply.</div>
+ </div></div><button class="model-help-button" id="model-info" type="button" title="Learn about ECHO Quick and Balanced" aria-label="What are ECHO Quick and Balanced?">?</button>
               </div>
               <div class="composer-right"><span class="enter-hint">↵ to send</span><button class="send-button" id="send-button" aria-label="Send message" disabled><svg><use href="#i-send"/></svg></button><button class="stop-button" id="stop-button" aria-label="Stop response" hidden><svg><use href="#i-stop"/></svg></button></div>
             </div>

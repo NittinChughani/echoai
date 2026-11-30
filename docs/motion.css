@@ -61,3 +61,21 @@
  button:active{scale:1!important}
 }
 @media print{*,*::before,*::after{animation:none!important;transition:none!important;translate:none!important;scale:none!important;rotate:none!important}}
+
+@media screen and (prefers-reduced-motion:no-preference){
+ .model-popover:not([hidden]){animation:echo-model-menu 260ms var(--echo-ease)}
+ .model-popover:not([hidden]) .model-option{animation:echo-model-option 270ms var(--echo-ease)}
+ .model-popover:not([hidden]) .model-option:nth-of-type(2){animation-duration:330ms}
+ .model-trigger,.model-option,.model-check,.model-art{transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease,box-shadow 220ms ease,scale 180ms var(--echo-ease),translate 220ms var(--echo-ease)}
+ .model-chevron{transition:rotate 230ms var(--echo-ease)}
+ .model-trigger[aria-expanded=true] .model-chevron{rotate:180deg}
+ .model-option:hover .model-art{translate:0 -2px;scale:1.04}
+ .model-option:active,.model-trigger:active{scale:.98}
+ .model-option[aria-selected=true] .model-check{animation:echo-model-check 250ms var(--echo-ease)}
+ .presence-pill:is([data-state=checking],[data-state=connecting],[data-state=recovering]) .presence-light{animation:echo-connection 1.5s ease-in-out infinite}
+ html.echo-motion-paused .presence-light{animation-play-state:paused!important}
+ @keyframes echo-model-menu{from{opacity:0;translate:0 8px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
+ @keyframes echo-model-option{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
+ @keyframes echo-model-check{0%{scale:.7}65%{scale:1.14}100%{scale:1}}
+ @keyframes echo-connection{0%,100%{opacity:.6;scale:.9}50%{opacity:1;scale:1.2}}
+}

@@ -58,7 +58,7 @@
   new MutationObserver(()=>{const next=countNode.textContent;if(next!==count){count=next;animate(countNode,lift,220);}}).observe(countNode,{childList:true,characterData:true,subtree:true});
  }
  const model=document.getElementById('model-select');
- model?.addEventListener('change',()=>animate(model.closest('.model-select-wrap'),pop,200));
+ model?.addEventListener('change',()=>animate(document.getElementById('model-trigger'),pop,260));
  let timer;
  document.addEventListener('click',event=>{
   if(!allowed()||!event.target.closest?.('#theme-toggle'))return;

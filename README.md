@@ -46,7 +46,7 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 
 ### ECHO Motion
 
-Subtle, state-aware motion for the welcome screen, conversation turns, first streamed content, model selection, file workspace, dialogs, mobile navigation and Dark/Light switching. No artificial typing delays or reanimation of saved chat history. Native browser effects respect reduced motion and do not alter the AI provider or file processing. See [motion design and tests](docs/MOTION.md).
+Subtle, state-aware motion for the welcome screen, conversation turns, first streamed content, the animated custom model picker, connection feedback, file workspace, dialogs, mobile navigation and Dark/Light switching. No artificial typing delays or reanimation of saved chat history. Native browser effects respect reduced motion and do not alter the AI provider or file processing. See [motion design and tests](docs/MOTION.md).
 
 ### ECHO File Intelligence
 
@@ -84,7 +84,7 @@ ECHO keeps the interface lightweight and the setup straightforward:
 2. **Send a message.** The browser sends the conversation to an external hosted AI endpoint.
 3. **Read, explore, and continue.** Responses appear in the chat interface; conversation history is saved in your browser's local storage.
 
-The production configuration uses **Cloudflare Workers AI**. The website retries a temporary failure once, then can try the other model if automatic fallback is enabled in Preferences. The response shows the actual model used; the selected mode is unchanged. Explicit rate limits, daily quota errors and interrupted partial replies are not automatically retried. Attempts have bounded timeouts, and Stop cancels the recovery flow. For maintainers, see the [Cloudflare setup guide](OPTIONAL_CLOUDFLARE_BACKUP.md).
+The production configuration uses **Cloudflare Workers AI**. The website uses progressively spaced retries, waits briefly for a disconnected browser to come back online, and can try the other model if automatic fallback is enabled. One final delayed attempt is reserved for repeated transport errors only. Total recovery is bounded to 150 seconds; partial responses and explicit provider limits are not retried. The response shows the actual model used; the selected mode is unchanged. Explicit rate limits, daily quota errors and interrupted partial replies are not automatically retried. Attempts have bounded timeouts, and Stop cancels the recovery flow. For maintainers, see the [Cloudflare setup guide](OPTIONAL_CLOUDFLARE_BACKUP.md).
 
 > [!NOTE]
 > ECHO is free for visitors, but its third-party AI service has usage limits and may occasionally be unavailable. AI requests are processed by the external provider; don't send confidential information. Chat history is stored locally in your browser, not synced between devices.

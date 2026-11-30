@@ -49,8 +49,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   let theme = 'dark';
   let model = 'balanced';
   let autoFallback = true;
-  const RETRY_DELAY_MS = 1200;
-  const TOTAL_RESPONSE_MS = 120000;
+  const RECOVERY_DELAYS = [0,2500,8000,12000];
+  const TOTAL_RESPONSE_MS = 150000;
+  let healthVersion=0;
   const MODE_LABEL = { quick:'ECHO Quick', balanced:'ECHO Balanced' };
 
   function uid() {
@@ -90,6 +91,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (typeof prefs.instructions === 'string') instructions = prefs.instructions.slice(0, 1200);
     applyTheme();
     els.model.value = model;
+    syncModelPicker();
     els.instructions.value = instructions;
   }
   function showToast(message) {
@@ -243,7 +245,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       content.innerHTML = '<span class="thinking-dots" aria-label="ECHO is thinking"><i></i><i></i><i></i></span>';
       if (message.progress) { const note=document.createElement('span'); note.className='recovery-progress'; note.setAttribute('role','status'); note.textContent=message.progress; content.append(note); }
     }
-    else if (message.status === 'error') { content.classList.add('message-error'); content.textContent = message.content; }
+    else if (message.status === 'error') { content.classList.add('message-error'); if(message.recoverable)content.classList.add('connection-notice'); content.textContent = message.content; }
     else content.innerHTML = markdown(message.content);
     if (message.role === 'assistant' && message.actualMode && MODE_LABEL[message.actualMode]) {
       const tag = document.createElement('span');
@@ -306,7 +308,51 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.send.hidden = generating;
     els.stop.hidden = !generating;
     els.model.disabled = generating;
+    $('model-trigger').disabled=generating;
+    if(generating)closeModelPicker();
     workspace.render();
+  }
+  function syncModelPicker(){
+    $('model-picker').dataset.mode=model;
+    $('model-trigger-label').textContent=MODE_LABEL[model];
+    $('model-trigger').setAttribute('aria-label','Choose AI model: '+MODE_LABEL[model]);
+    $('model-options').querySelectorAll('[data-model]').forEach(o=>o.setAttribute('aria-selected',String(o.dataset.model===model)));
+  }
+  function closeModelPicker(focus=false){
+    $('model-options').hidden=true;
+    $('model-trigger').setAttribute('aria-expanded','false');
+    if(focus&&!$('model-trigger').disabled)$('model-trigger').focus();
+  }
+  function openModelPicker(){
+    if(generating)return;
+    const menu=$('model-options');menu.hidden=false;
+    $('model-trigger').setAttribute('aria-expanded','true');
+    // Clamp fixed-position menu to the viewport, including small/mobile layouts.
+    const box=$('model-trigger').getBoundingClientRect();
+    const width=Math.min(320,window.innerWidth-24);
+    menu.style.width=width+'px';
+    menu.style.left=Math.max(12,Math.min(box.left,window.innerWidth-width-12))+'px';
+    menu.style.bottom=(window.innerHeight-box.top+10)+'px';
+    menu.style.maxHeight=Math.max(100,box.top-22)+'px';
+    menu.querySelector('[aria-selected="true"]')?.focus();
+  }
+  function bindModelPicker(){
+    const trigger=$('model-trigger'),menu=$('model-options'),picker=$('model-picker');
+    trigger.addEventListener('click',()=>menu.hidden?openModelPicker():closeModelPicker());
+    trigger.addEventListener('keydown',ev=>{if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();openModelPicker();}});
+    menu.addEventListener('click',ev=>{
+      const option=ev.target.closest('[data-model]');
+      if(!option||generating||!Object.hasOwn(MODE_LABEL,option.dataset.model))return;
+      els.model.value=option.dataset.model;els.model.dispatchEvent(new Event('change',{bubbles:true}));closeModelPicker(true);
+    });
+    menu.addEventListener('keydown',ev=>{
+      const list=Array.from(menu.querySelectorAll('[data-model]')),i=list.indexOf(document.activeElement);
+      if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();closeModelPicker(true);}
+      else if(['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();list[ev.key==='Home'?0:ev.key==='End'?list.length-1:(i+(ev.key==='ArrowDown'?1:list.length-1))%list.length]?.focus();}
+    });
+    picker.addEventListener('focusout',ev=>{if(ev.relatedTarget&&!picker.contains(ev.relatedTarget))closeModelPicker();});
+    document.addEventListener('pointerdown',ev=>{if(!picker.contains(ev.target))closeModelPicker();});
+    window.addEventListener('resize',()=>closeModelPicker());
   }
   async function copyText(value) {
     try { await navigator.clipboard.writeText(value); showToast('Copied to clipboard.'); }
@@ -315,6 +361,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function stopGeneration() {
     if (controller) controller.abort();
     controller = null; generating = false;
+    if(navigator.onLine===false)setPresence('offline','Offline','Reconnect to use ECHO.');else void checkHealth();
     const chat = activeChat();
     const last = chat?.messages.at(-1);
     if (last?.role === 'assistant' && last.status === 'loading') {
@@ -372,18 +419,18 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     scrollBottom();
   }
   class ChatFailure extends Error {
-    constructor(message, retryable=false) {
-      super(message); this.name='ChatFailure'; this.retryable=retryable;
+    constructor(message, retryable=false, kind='service') {
+      super(message); this.name='ChatFailure'; this.retryable=retryable; this.kind=kind;
     }
   }
   function classifyChatFailure(status, detail='') {
     const message=String(detail || '');
     if (/daily|free AI usage allowance|neurons|quota|billing|paid plan|provider plan|not configured/i.test(message)) {
-      return new ChatFailure(message || 'ECHO has reached its shared free AI allowance.');
+      return new ChatFailure(message || 'ECHO has reached its shared free AI allowance.',false,'limit');
     }
     // All explicit rate limits are respected: no automatic retries or model switching.
     if (status === 429 || /rate.limit|too many requests|capacity|\b429\b/i.test(message)) {
-      return new ChatFailure(message || 'ECHO is busy or rate limited. Please try again later.');
+      return new ChatFailure(message || 'ECHO is busy or rate limited. Please try again later.',false,'limit');
     }
     if (status === 401 || status === 403) {
       return new ChatFailure('ECHO cannot access its AI service right now. Please report this issue.');
@@ -392,13 +439,34 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       || /temporarily unavailable|service is busy|empty answer|network|connection|timeout|timed out/i.test(message);
     return new ChatFailure(message || (transient ? 'ECHO could not reach the AI service.' : 'The AI service could not process your message.'), transient);
   }
-  function waitForRecovery(signal) {
+  function waitForRecovery(signal,delay) {
     return new Promise((resolve,reject)=>{
       if (signal.aborted) { reject(new ChatFailure('Response stopped.')); return; }
       let timer;
       const onAbort=()=>{clearTimeout(timer);signal.removeEventListener('abort',onAbort);reject(new ChatFailure('Response stopped.'));};
       signal.addEventListener('abort',onAbort,{once:true});
-      timer=setTimeout(()=>{signal.removeEventListener('abort',onAbort);resolve();},RETRY_DELAY_MS);
+      timer=setTimeout(()=>{signal.removeEventListener('abort',onAbort);resolve();},delay);
+    });
+  }
+  function setPresence(state,label,detail){
+    healthVersion++;
+    els.presence.dataset.state=state;
+    $('presence-label').textContent=label;
+    els.presence.title=detail;
+  }
+  async function waitForConnection(chat,target,signal,deadline){
+    if(navigator.onLine!==false)return;
+    setPresence('offline','Offline','Waiting for your internet connection.');
+    setRecoveryProgress(chat,target,'You’re offline. Your message is saved; waiting to reconnect…');
+    await new Promise((resolve,reject)=>{
+      let timer;
+      const clean=()=>{clearTimeout(timer);window.removeEventListener('online',online);signal.removeEventListener('abort',abort);};
+      const online=()=>{clean();resolve();};
+      const abort=()=>{clean();reject(new ChatFailure('Response stopped.'));};
+      if(signal.aborted){abort();return;}
+      window.addEventListener('online',online,{once:true});signal.addEventListener('abort',abort,{once:true});
+      timer=setTimeout(()=>{clean();reject(new ChatFailure('You’re still offline. Your message is saved.',false,'offline'));},Math.max(0,Math.min(30000,deadline-Date.now()-1000)));
+      if(navigator.onLine!==false)online();
     });
   }
   function setRecoveryProgress(chat,target,message) {
@@ -411,7 +479,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const onAbort=()=>attemptController.abort();
     signal.addEventListener('abort',onAbort,{once:true});
     if (signal.aborted) onAbort();
+    let idleTimer;
     const timer=setTimeout(()=>{timedOut=true;attemptController.abort();},timeoutMs);
+    const resetIdle=()=>{clearTimeout(idleTimer);idleTimer=setTimeout(()=>{timedOut=true;attemptController.abort();},25000);};
     try {
       const endpoint = useCloudflare ? apiUrl('/api/chat') : OVH_API;
       const cloudMessages=[];
@@ -443,8 +513,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         throw failure;
       }
       if((response.headers.get('content-type')||'').includes('text/event-stream')){
+        resetIdle();
         await readStream(response,chunk=>{
           if(signal.aborted||attemptController.signal.aborted)return;
+          resetIdle();
           target.actualMode=attemptMode;
           target.content+=chunk;
           updateStreamingMessage(chat,target);
@@ -457,19 +529,19 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         target.content=typeof data.response==='string'?data.response:String(data.choices?.[0]?.message?.content||'');
       }
       if(signal.aborted)throw new ChatFailure('Response stopped.');
-      if(timedOut)throw new ChatFailure('The AI response timed out. Please try again.',true);
+      if(timedOut)throw new ChatFailure('The AI response timed out. Please try again.',true,'timeout');
       if(!target.content.trim())throw new ChatFailure('The AI returned an empty answer. Please try again.',true);
       target.actualMode=attemptMode;
     }catch(e){
       if(signal.aborted)throw new ChatFailure('Response stopped.');
-      if(timedOut)throw new ChatFailure('The AI response timed out. Please try again.',true);
+      if(timedOut)throw new ChatFailure('The AI response timed out. Please try again.',true,'timeout');
       if(e instanceof ChatFailure)throw e;
       if(e instanceof TypeError||e?.name==='NetworkError'||/failed to fetch|networkerror|load failed|streaming was interrupted|connection lost/i.test(String(e?.message||''))){
-        throw new ChatFailure('ECHO could not connect to its AI service. Please try again.',true);
+        throw new ChatFailure('The AI connection was interrupted.',true,'network');
       }
       throw new ChatFailure('ECHO could not complete the response. Please try again.');
     }finally{
-      clearTimeout(timer);
+      clearTimeout(timer);clearTimeout(idleTimer);
       signal.removeEventListener('abort',onAbort);
     }
   }
@@ -492,26 +564,35 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     try{
       if(useCloudflare&&!isValidApi)throw new ChatFailure('The website owner must configure the AI backend.');
       if(packet?.image&&!useCloudflare)throw new ChatFailure('Image vision requires the Cloudflare backend.');
-      // At most three attempts: original, same-model retry, optional alternate mode.
-      // Never recover automatically from a quota/permission error or after receiving text.
+      // Three bounded attempts, plus one delayed attempt only after repeated transport errors.
       const attempts=[requestedMode,requestedMode];
       if(allowFallback)attempts.push(requestedMode==='quick'?'balanced':'quick');
+      let networkOnly=true;
       for(let i=0;i<attempts.length;i++){
         if(signal.aborted)throw new ChatFailure('Response stopped.');
         if(i>0){
-          setRecoveryProgress(chat,target,i===1?'Reconnecting to ECHO…':'Trying '+MODE_LABEL[attempts[i]]+'…');
-          await waitForRecovery(signal);
+          setPresence('recovering','Reconnecting…','A temporary failure occurred. Recovering your message.');
+          setRecoveryProgress(chat,target,i===1?'Reconnecting to ECHO…':i===2?'Trying '+MODE_LABEL[attempts[i]]+'…':'One final connection recovery attempt…');
+          await waitForRecovery(signal,Math.min(RECOVERY_DELAYS[i],Math.max(0,deadline-Date.now()-1000)));
         }
+        await waitForConnection(chat,target,signal,deadline);
         const remaining=deadline-Date.now();
-        if(remaining<1000)throw new ChatFailure('The AI response timed out. Please retry.');
-        const attemptMode=attempts[i];
-        const timeout=Math.min(attemptMode==='quick'?35000:50000,remaining);
+        if(remaining<1000)throw new ChatFailure('The connection is taking longer than expected.',false,'network');
+        const attemptMode=attempts[i],timeout=Math.min(attemptMode==='quick'?35000:55000,remaining);
+        setPresence('connecting','Connecting…','Contacting '+MODE_LABEL[attemptMode]+'.');
+        if(i>0)setRecoveryProgress(chat,target,'Connecting to '+MODE_LABEL[attemptMode]+'…');
         try{
           await performChatAttempt(chat,target,requestMessages,attemptMode,preference,signal,timeout,packet);
-          target.status='done'; target.progress='';
+          target.status='done';target.progress='';
+          setPresence('ready','Cloud AI · Free','AI response received. Shared daily limits still apply.');
           break;
         }catch(e){
-          if(signal.aborted||target.content.length||!e.retryable||i===attempts.length-1)throw e;
+          networkOnly=networkOnly&&e.kind==='network';
+          if(signal.aborted||target.content.length||!e.retryable)throw e;
+          if(i===attempts.length-1){
+            if(allowFallback&&networkOnly&&attempts.length===3&&deadline-Date.now()>18000)attempts.push(requestedMode);
+            else throw e;
+          }
         }
       }
     }catch(e){
@@ -519,9 +600,13 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if(controller!==myController)return;
       if(target.content.length){
         target.status='done';target.interrupted=true;
+        setPresence('recovering','Connection interrupted','Partial response preserved.');
       }else{
         target.status='error';
-        target.content=signal.aborted?'Response stopped.':(e?.message||'ECHO is temporarily unavailable. Please retry.');
+        const recoverable=e?.retryable||e?.kind==='network'||e?.kind==='offline';
+        target.recoverable=Boolean(recoverable);
+        target.content=signal.aborted?'Response stopped.':recoverable?(navigator.onLine===false?'You’re offline. Your message is saved. Reconnect and retry.':'The connection is taking longer than expected. Your message is saved — retry without retyping.'):(e?.message||'ECHO is temporarily unavailable. Please retry.');
+        if(!signal.aborted)setPresence(e?.kind==='limit'?'limited':navigator.onLine===false?'offline':'recovering',e?.kind==='limit'?'AI limit reached':navigator.onLine===false?'Offline':'Connection paused','Your message is saved. Retry when available.');
       }
       target.progress='';
     }finally{
@@ -568,30 +653,34 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     setTimeout(()=>URL.revokeObjectURL(url),1000);
     showToast('Conversation exported.');
   }
-  async function checkHealth() {
-    if (!useCloudflare) {
-      els.presence.textContent = 'Free AI · limited';
-      els.presence.title = 'Anonymous OVHcloud hosted AI. About 2 messages per minute, per IP and model; live service availability may vary.';
-      return;
-    }
-    if (!isValidApi) {
-      els.presence.textContent = 'AI setup needed';
-      els.presence.title = 'The website owner needs to set the Cloudflare Worker URL.';
-      return;
-    }
-    try {
-      const res = await fetch(apiUrl('/api/health'),{cache:'no-store'});
-      if (!res.ok) throw new Error();
-      const status = await res.json();
-      workspace.setVision(status.ready&&status.vision===true);
-      if (!status.ready) { els.presence.textContent = 'AI not configured'; els.presence.title = 'The website owner has not enabled AI inference.'; }
-      else { els.presence.textContent = 'Cloud AI · Free'; els.presence.title = 'Powered by Cloudflare Workers AI. Shared daily free allowance; availability varies.'; }
-    } catch {
-      els.presence.textContent = 'AI unavailable';
-      els.presence.title = 'The AI backend could not be reached. Ask the website owner to check the Cloudflare Worker and CORS settings.';
+  async function checkHealth(){
+    if(generating)return;
+    if(!useCloudflare){setPresence('ready','Free AI · limited','Anonymous hosted AI; provider limits apply.');return;}
+    if(!isValidApi){setPresence('limited','AI setup needed','The owner needs to configure the Worker URL.');return;}
+    if(navigator.onLine===false){setPresence('offline','Offline','Reconnect to use ECHO.');return;}
+    setPresence('checking','Connecting…','Checking gateway, not running inference.');
+    const version=healthVersion;
+    for(let i=0;i<2;i++){
+      const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+      try{
+        const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
+        if(!res.ok)throw Error('Health check failed');
+        const status=await res.json();
+        if(version!==healthVersion||generating)return;
+        workspace.setVision(status.ready&&status.vision===true);
+        if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');
+        else setPresence('limited','AI setup needed','The AI binding is not ready.');
+        return;
+      }catch{
+        if(version!==healthVersion||generating)return;
+        if(i===1){setPresence('recovering','Connection paused','Sending a message will retry the connection.');return;}
+      }finally{clearTimeout(timer);}
+      await new Promise(resolve=>setTimeout(resolve,2500));
+      if(version!==healthVersion||generating)return;
     }
   }
   function openPreferences(showModels) {
+    closeModelPicker();
     els.instructions.value = instructions;
     $('auto-model-fallback').checked = autoFallback;
     const modelGuide = $('model-guide');
@@ -612,7 +701,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.input.addEventListener('keydown',e=>{
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {e.preventDefault();send();}
     });
-    els.model.addEventListener('change',()=>{model=els.model.value;persist();});
+    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){model=els.model.value;syncModelPicker();persist();}});
+    bindModelPicker();
+    window.addEventListener('online',()=>{if(!generating)void checkHealth();});
+    window.addEventListener('offline',()=>setPresence('offline','Offline','Your browser is offline.'));
     els.theme.addEventListener('click',toggleTheme);
     $('model-info').addEventListener('click',()=>{ openPreferences(true); });
     document.querySelectorAll('[data-prompt]').forEach(button=>button.addEventListener('click',()=>{

@@ -27,7 +27,9 @@ test('welcome, streamed conversation, model controls, history and theme',async({
  const requests=[];
  const errors=await setup(page,async(route,headers)=>{requests.push(route.request().postDataJSON());return reply(route,headers);});
  await expect(page.locator('.hero-orbit')).toHaveCSS('animation-name','echo-orbit-in');
- await page.locator('#model-select').selectOption('quick');
+ await page.locator('#model-trigger').click();
+ await page.getByRole('option',{name:/ECHO Quick/}).click();
+ await expect(page.locator('#model-trigger')).toContainText('ECHO Quick');
  await page.locator('#message-input').fill('Synthetic motion test');
  await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
@@ -105,4 +107,34 @@ test('mobile sidebar, preferences and reduced motion',async({page})=>{
  await expect(page.locator('#settings-dialog')).toBeHidden();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  expect(errors).toEqual([]);
+});
+
+test('keyboard model selection and persistence',async({page})=>{
+ const errors=await setup(page,reply);
+ const trigger=page.locator('#model-trigger');
+ await trigger.focus();await trigger.press('ArrowDown');
+ await expect(page.getByRole('listbox',{name:'ECHO models'})).toBeVisible();
+ await page.keyboard.press('Home');await page.keyboard.press('Enter');
+ await expect(trigger).toContainText('ECHO Quick');
+ await expect(trigger).toHaveAttribute('aria-expanded','false');
+ await trigger.click();await page.keyboard.press('Escape');
+ await expect(trigger).toHaveAttribute('aria-expanded','false');
+ await page.reload();await expect(trigger).toContainText('ECHO Quick');expect(errors).toEqual([]);
+});
+test('temporary transport failure recovers with no duplicate user messages',async({page})=>{
+ test.setTimeout(40000);let count=0;const modes=[];
+ const errors=await setup(page,async(route,headers)=>{count++;modes.push(route.request().postDataJSON().mode);if(count<=2)return route.abort('failed');return reply(route,headers);});
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Quick/}).click();
+ await page.locator('#message-input').fill('Recover this message');await page.locator('#send-button').click();
+ await expect(page.locator('.recovery-progress')).toContainText('Reconnecting',{timeout:8000});
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!',{timeout:22000});
+ await expect(page.locator('.message.user')).toHaveCount(1);
+ await expect(page.locator('.reply-mode')).toContainText('Balanced · fallback');
+ expect(modes).toEqual(['quick','quick','balanced']);expect(errors).toEqual([]);
+});
+test('mobile model popover fits viewport',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page,reply);await page.locator('#model-trigger').click();
+ await expect(page.locator('#model-options')).toBeVisible();await page.waitForTimeout(300);
+ const b=await page.locator('#model-options').boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(390);
+ await page.getByRole('option',{name:/ECHO Quick/}).click();await expect(page.locator('#model-trigger')).toContainText('ECHO Quick');
 });
