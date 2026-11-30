@@ -49,6 +49,8 @@
    if(!state)return;
    const label=card.querySelector('.video-activity-label'),time=card.querySelector('.video-activity-time'),detail=card.querySelector('.video-activity-detail'),progress=card.querySelector('progress'),log=card.querySelector('.video-activity-log');
    label.textContent=labels[state.phase]||state.phase;
+   const compact=card.querySelector('.video-activity-compact');
+   compact.textContent=state.phase==='render'&&state.total?Math.floor((state.completed||0)/state.total*100)+'% · '+(state.eta==null?'Estimating…':'~'+R.format(state.eta)+' left'):state.phase==='design'?'Attempt '+state.attempt+' / 3':state.phase==='retry'?'Retrying…':'';
    time.textContent=state.elapsed!==undefined?R.format(state.elapsed):'';
    detail.textContent=state.phase==='render'?(state.completed||0)+' / '+state.total+' frames · '+(state.eta==null?'Estimating time…':'~'+R.format(state.eta)+' remaining'):state.phase==='design'?'Attempt '+state.attempt+' · provider timing varies':state.phase==='retry'?'Retrying automatically…':state.phase==='offline'?'Reconnect to continue':state.phase==='done'?'Render completed':state.phase==='error'||state.phase==='cancel'?'Your prompt is retained':'Working…';
    if(state.phase==='render'&&state.total){progress.value=state.completed/state.total;progress.hidden=false;}else if(state.phase==='done'||state.phase==='error'||state.phase==='cancel'){progress.hidden=true;}else{progress.removeAttribute('value');progress.hidden=false;}
@@ -59,7 +61,7 @@
    const wrap=node('section','chat-video-card');wrap.dataset.videoId=message.videoId;
    const details=node('details','video-activity');details.open=!!message.videoExpanded;
    details.addEventListener('toggle',()=>{message.videoExpanded=details.open;});
-   const summary=node('summary','video-activity-summary'),label=node('span','video-activity-label'),time=node('small','video-activity-time');summary.append(label,time);
+   const summary=node('summary','video-activity-summary'),label=node('span','video-activity-label'),compact=node('span','video-activity-compact'),time=node('small','video-activity-time');summary.append(label,compact,time);
    const body=node('div','video-activity-body'),detail=node('div','video-activity-detail'),progress=node('progress','video-frame-progress');progress.max=1;progress.setAttribute('aria-label','Video generation progress');
    const log=node('ol','video-activity-log');body.append(detail,progress,log);details.append(summary,body);wrap.append(details);
    paint(wrap,message.videoState||{phase:message.status==='done'?'done':'error',log:[]});

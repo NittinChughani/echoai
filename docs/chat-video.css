@@ -21,3 +21,5 @@
 .chat-video-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 .chat-video-actions .secondary-btn{font-size:11px;text-decoration:none}
 @media(prefers-reduced-motion:no-preference){.chat-video-card[data-phase=render] .video-activity-summary:before,.chat-video-card[data-phase=design] .video-activity-summary:before{animation:echo-connection 1.5s ease-in-out infinite}.video-activity[open] .video-activity-body{animation:echo-search-enter 170ms ease-out}}
+
+.video-activity-compact{font-size:10px;color:var(--primary);font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}.video-activity-compact:empty{display:none}.video-activity-compact:not(:empty)+.video-activity-time{margin-left:0}@media(max-width:420px){.video-activity-summary{gap:5px;flex-wrap:wrap}.video-activity-label{flex:1}.video-activity-compact{margin-left:0}}

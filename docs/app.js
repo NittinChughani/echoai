@@ -74,14 +74,14 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     try {
       const data = chats.slice(0, MAX_CHATS).map(c => ({
         id: c.id, title: c.title, updated: c.updated, pinned:!!c.pinned, titleSource:c.titleSource||'manual', titleAttempted:!!c.titleAttempted,
-        messages: c.messages.filter(m => m.status === 'done' || m.role === 'user').slice(-55)
-          .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.highlighted?{highlighted:true}:{}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}), ...(m.videoMode?{videoMode:true}:{}), ...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan}: {}) }))
+        messages: c.messages.filter(m => m.status === 'done' || m.role === 'user' || (m.videoPlan&&m.status==='error')).slice(-55)
+          .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.highlighted?{highlighted:true}:{}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}), ...(m.videoMode?{videoMode:true}:{}), ...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan,videoFailed:m.status==='error'}: {}) }))
       }));
       localStorage.setItem(DATA_KEY, JSON.stringify(data));
       localStorage.setItem(PREF_KEY, JSON.stringify({ theme, model, instructions, autoFallback, sidebarCollapsed, wideReading }));
     } catch { showToast('Browser storage is full or unavailable. Export your chat to keep it.'); }
   }
-  function restoreVideo(m){if(m.role!=='assistant'||typeof m.videoId!=='string'||!m.videoPlan)return {};try{return {videoId:m.videoId.slice(0,100),videoPlan:window.EchoVideo.validate(m.videoPlan)};}catch{return {};}}
+  function restoreVideo(m){if(m.role!=='assistant'||typeof m.videoId!=='string'||!m.videoPlan)return {};try{return {videoId:m.videoId.slice(0,100),videoPlan:window.EchoVideo.validate(m.videoPlan),...(m.videoFailed===true?{status:'error'}:{})};}catch{return {};}}
   function load() {
     const saved = readJson(DATA_KEY, []);
     if (Array.isArray(saved)) chats = saved.filter(c => c && typeof c.id === 'string' && typeof c.title === 'string' && Array.isArray(c.messages))
@@ -798,13 +798,13 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const user=reuse?chat.messages.slice(0,chat.messages.indexOf(reuse)).reverse().find(m=>m.role==='user'):chat.messages.at(-1);
     if(!user||user.role!=='user')return;
     let settings;try{settings=existing?window.EchoVideo.options(existing):video.options(user.content);}catch(e){showToast(e.message);return;}
-    if(!existing&&(!useCloudflare||!isValidApi)){showToast('Video creation requires the Cloudflare AI service.');return;}
-    if(!window.VideoEncoder||!window.VideoFrame){showToast('Video rendering requires a browser with WebCodecs support.');return;}
+    if(!existing&&(!useCloudflare||!isValidApi)){showToast('Video creation requires the Cloudflare AI service.');renderAll();return;}
+    if(!window.VideoEncoder||!window.VideoFrame){showToast('Video rendering requires a browser with WebCodecs support.');renderAll();return;}
     cancelTitleRequest();generating=true;controller=new AbortController();const my=controller,signal=my.signal;
     const target=reuse||{role:'assistant',videoId:uid(),actualMode:'video',requestedMode:'video',status:'loading',content:'',videoExpanded:false};
     target.status='loading';target.content='';target.videoState={phase:'requirements',elapsed:0,log:['Reading creative brief']};
     if(!reuse)chat.messages.push(target);
-    // Move a re-rendered existing response to the end only when it was already the last response; otherwise preserve the message order.
+    // Re-rendering an earlier video preserves its original message position.
     renderAll(true);
     try{
       const output=await video.run({brief:user.content,settings,existing,signal,request:async(payload,requestSignal,activity)=>{
@@ -858,7 +858,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (generating || workspace.isBusy()) return;
     if(model==='video'&&workspace.hasFiles()){showToast('Video creation currently uses a text brief. Clear attachments or switch to a chat model.');return;}
     const value = els.input.value.trim() || (workspace.hasFiles()?'Explain the selected material.':'');
-    if(model==='video'){try{video.options(value);}catch(e){showToast(e.message);return;}if(value.length>1800){showToast('Video briefs are limited to 1,800 characters.');return;}}
+    if(model==='video'){try{video.options(value);}catch(e){showToast(e.message);return;}if(!window.VideoEncoder||!window.VideoFrame){showToast('Video rendering requires a compatible browser with WebCodecs.');return;}if(value.length>1800){showToast('Video briefs are limited to 1,800 characters.');return;}}
     if (!value) return;
     let packet;try{packet=workspace.packet(value);}catch(e){showToast(e.message);return;}
     if(packet && value.length>1400){showToast('File questions are limited to 1,400 characters.');return;}
@@ -942,7 +942,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.input.addEventListener('keydown',e=>{
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {e.preventDefault();send();}
     });
-    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){model=els.model.value;syncModelPicker();persist();}});
+    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){model=els.model.value;syncModelPicker();updateSend();persist();}});
     bindModelPicker();
     window.addEventListener('online',()=>{if(!generating)void checkHealth();});
     window.addEventListener('offline',()=>setPresence('offline','Offline','Your browser is offline.'));
