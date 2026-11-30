@@ -10,12 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=advanced-models-1">
+  <link rel="stylesheet" href="./styles.css?v=lens-open-1">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <script src="./config.js"></script>
   <script defer src="./motion.js?v=resonance-3"></script>
   <script defer src="./file-engine.js?v=2"></script>
-  <script defer src="./file-workspace.js?v=motion-1"></script>
+  <script defer src="./file-workspace.js?v=lens-open-1"></script>
   <script defer src="./chat-titles.js?v=1"></script>
   <script defer src="./chat-search.js?v=1"></script>
   <link rel="stylesheet" href="./chat-video.css?v=2">
@@ -24,7 +24,7 @@
   <script defer src="./video-recovery.js?v=3"></script>
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=2"></script>
-  <script defer src="./app.js?v=developer-vision-1"></script>
+  <script defer src="./app.js?v=lens-open-1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -196,7 +196,9 @@
   </dialog>
   <dialog id="file-workspace" class="file-dialog" aria-labelledby="workspace-heading">
     <div class="file-dialog-head"><div><span class="file-kicker">ECHO FILE INTELLIGENCE</span><h2 id="workspace-heading">Lens &amp; Focus</h2><p>Choose exactly what ECHO can read. Your original files stay on this device.</p></div><form method="dialog"><button class="file-close workspace-minimize" id="workspace-minimize" type="button" aria-label="Minimize file workspace" title="Minimize file workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></form></div>
-    <div class="workspace-layout">
+    <div class="workspace-entry-tools"><button type="button" id="workspace-attach" class="secondary-btn"><svg aria-hidden="true"><use href="#i-plus"/></svg> Attach files</button><span class="workspace-muted">Up to four files per conversation</span></div><p id="workspace-local-status" class="workspace-muted" role="status" hidden></p>
+    <div id="workspace-empty" class="workspace-empty"><div class="workspace-empty-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 3H5v18h14V9Z M13 3v6h6 M8 13h8 M8 17h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div><strong>Bring your files into focus.</strong><p>Attach a document or image to inspect it with Lens, select sections with Focus, and preview the exact excerpts ECHO will receive. Files are read locally before selected content is sent with your question.</p><button type="button" id="workspace-empty-attach" class="primary-btn">Choose files</button><small>PDF, documents, spreadsheets, presentations, text, code and images</small></div>
+    <div id="workspace-content" class="workspace-layout" hidden>
       <aside class="workspace-nav"><strong>Files</strong><div id="workspace-files"></div><p id="workspace-note" class="workspace-muted"></p><div class="focus-heading"><strong>Include sections</strong><button type="button" id="focus-all" class="file-small-btn">All</button><button type="button" id="focus-none" class="file-small-btn">None</button></div><div id="unit-list"></div></aside>
       <section class="workspace-preview"><strong id="lens-title">Preview</strong><p id="vision-state" class="workspace-muted">Image OCR available · full visual understanding not enabled</p>
         <div id="lens-visual" hidden><div id="lens-stage"><div id="lens-canvas"></div><div id="lens-crop" hidden></div></div></div>
@@ -205,7 +207,7 @@
         <div class="lens-controls"><button type="button" id="lens-use-text" class="file-small-btn">Use highlighted text</button><button type="button" id="lens-reset" class="file-small-btn">Reset selection</button></div>
       </section>
     </div>
-    <div class="workspace-footer"><div><strong>Transform &amp; Compare</strong><div id="workspace-actions" class="file-actions"></div></div><div class="focus-summary"><span id="focus-budget" class="workspace-muted"></span><button type="button" id="focus-preview" class="secondary-btn">Preview excerpts</button><form method="dialog"><button class="primary-btn">Done</button></form></div></div>
+    <div id="workspace-footer" class="workspace-footer" hidden><div><strong>Transform &amp; Compare</strong><div id="workspace-actions" class="file-actions"></div></div><div class="focus-summary"><span id="focus-budget" class="workspace-muted"></span><button type="button" id="focus-preview" class="secondary-btn">Preview excerpts</button><form method="dialog"><button class="primary-btn">Done</button></form></div></div>
   </dialog>
   <dialog id="source-dialog" class="file-dialog source-dialog" aria-labelledby="source-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO TRACE</span><h2 id="source-title">Source excerpt</h2><p id="source-meta"></p></div><form method="dialog"><button class="file-close" aria-label="Close source">×</button></form></div><pre id="source-text"></pre><form method="dialog" class="source-footer"><button class="primary-btn">Close</button></form></dialog>
   <dialog id="replay-dialog" class="file-dialog replay-dialog" aria-labelledby="replay-heading"><div class="file-dialog-head"><div><span class="file-kicker">ECHO REPLAY</span><h2 id="replay-heading">Your reusable workflows</h2><p>Save instructions, not file contents. Add new files and reuse a task.</p></div><form method="dialog"><button class="file-close" aria-label="Close Replay">×</button></form></div>

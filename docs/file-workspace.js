@@ -41,8 +41,8 @@
           if(token!==generation){dispose(f);return;}
           // Text-only deployment remains useful for screenshots and scanned pages.
           if(F.images.has(f.type)&&!visionReady){
-            $('file-status').textContent='Reading image text locally…';
-            try{const c=await F.canvasFor(f,f.units[0]);const text=await F.ocr(c,'eng',s=>{if(token===generation)$('file-status').textContent=s;});f.units[0].text=text.slice(0,150000);f.units[0].ocr=true;f.note=text?'Image text extracted locally. Full scene understanding requires vision support.':'No text recognized. Open Lens to crop and retry; full visual understanding is unavailable.';}
+            $('file-status').textContent='Reading image text locally…';if($('file-workspace').open)$('workspace-local-status').textContent=$('file-status').textContent;
+            try{const c=await F.canvasFor(f,f.units[0]);const text=await F.ocr(c,'eng',s=>{if(token===generation){$('file-status').textContent=s;if($('file-workspace').open)$('workspace-local-status').textContent=s;}});f.units[0].text=text.slice(0,150000);f.units[0].ocr=true;f.note=text?'Image text extracted locally. Full scene understanding requires vision support.':'No text recognized. Open Lens to crop and retry; full visual understanding is unavailable.';}
             catch(e){f.note='Image OCR unavailable: '+(e.message||'try again in Lens');}
           }else if(F.images.has(f.type)&&visionReady){
             const c=await F.canvasFor(f,f.units[0]);try{f.units[0].visualData=F.encodeImage(c);}catch(e){f.note=e.message;}
@@ -71,7 +71,7 @@
     $('workspace-state').textContent=busy?'Processing…':items.length?total+' selected':status.textContent?'File notice':'';
     status.hidden=!status.textContent;
     status.title=status.textContent;
-    $('attach-button').disabled=busy||hooks?.isGenerating();$('file-workspace-button').disabled=busy||!items.length||hooks?.isGenerating();
+    $('attach-button').disabled=busy||hooks?.isGenerating();$('file-workspace-button').disabled=busy||hooks?.isGenerating();
     $('clear-files').disabled=busy||!items.length||hooks?.isGenerating();
     for(const f of items){
       const chip=el('div','attachment-chip');const label=button(f.name,()=>open(f),'attachment-name');label.title=f.name+' · '+size(f.size);
@@ -82,12 +82,26 @@
     }
     if(items.length)for(const [label,prompt] of F.actions(items).slice(0,7)){const b=button(label,()=>hooks.prompt(prompt));b.disabled=busy||hooks?.isGenerating();smart.append(b);}
     if(items.length)smart.append(button('All actions / Focus',()=>open(items[0])));
+    $('menu-focus').disabled=busy||!!hooks?.isGenerating();
     if($('file-workspace').open)renderWorkspaceList();
   }
   function renderWorkspaceList(){
     const list=$('workspace-files');list.replaceChildren();
     for(const f of items){const b=button(f.name,()=>selectFile(f),'workspace-file'+(current?.f===f?' active':''));b.title=f.name;list.append(b);}
-    const f=current?.f;if(!f)return;
+    const hasFiles=items.length>0;
+    $('workspace-empty').hidden=hasFiles;
+    $('workspace-content').hidden=!hasFiles;
+    $('workspace-footer').hidden=!hasFiles;
+    $('workspace-attach').disabled=busy||items.length>=F.MAX_FILES||!!hooks?.isGenerating();
+    $('workspace-empty-attach').disabled=busy||!!hooks?.isGenerating();
+    $('workspace-local-status').textContent=$('file-status').textContent;
+    $('workspace-local-status').hidden=!$('file-status').textContent;
+    const f=current?.f;
+    if(!f||!items.includes(f)){
+      $('unit-list').replaceChildren();$('workspace-actions').replaceChildren();$('focus-budget').textContent='';
+      if(hasFiles){selectFile(items[0]);}
+      return;
+    }
     $('workspace-note').textContent=f.note||'Select the sections ECHO may read.';
     $('unit-list').replaceChildren();
     f.units.forEach((u,i)=>{
@@ -99,7 +113,7 @@
     const packet=F.buildPacket(items,hooks.getPrompt(),visionReady);$('focus-budget').textContent=packet.sources.length+' excerpts · '+packet.prompt.length+' characters · '+packet.selectedCount+' selected sections'+(packet.image?' · 1 image':'')+(packet.limited?' · relevant excerpts only':'');
   }
   function selectFile(f){if(!items.includes(f))return;void showUnit(f,f.units[0]);}
-  function open(f){if(busy||hooks.isGenerating()||!f)return;if(!$('file-workspace').open)$('file-workspace').showModal();if(current?.f===f&&current.u)void showUnit(f,current.u);else selectFile(f);}
+  function open(f=current?.f&&items.includes(current.f)?current.f:items[0]){if(busy||hooks.isGenerating())return;if(!$('file-workspace').open)$('file-workspace').showModal();if(!f){current=null;canvas=null;rect=null;renderWorkspaceList();$('workspace-empty-attach').focus();return;}if(current?.f===f&&current.u)void showUnit(f,current.u);else selectFile(f);}
   let viewToken=0;
   async function showUnit(f,u){
     current={f,u};const token=++viewToken;canvas=null;rect=null;dragStart=null;updateCrop();
@@ -172,10 +186,13 @@
   function downloadReplay(){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,workflows},null,2)],{type:'application/json'}));a.href=url;a.download='echo-workflows.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function bind(h){
     hooks=h;$('file-input').accept=F.accept;
-    $('attach-button').addEventListener('click',()=>$('file-input').click());
+    const chooseFiles=()=>{if(!busy&&!hooks.isGenerating()&&items.length<F.MAX_FILES)$('file-input').click();};
+    $('attach-button').addEventListener('click',chooseFiles);
+    $('workspace-attach').addEventListener('click',chooseFiles);
+    $('workspace-empty-attach').addEventListener('click',chooseFiles);
     $('file-input').addEventListener('change',e=>{void addFiles(e.target.files);e.target.value='';});
     $('workspace-toggle').addEventListener('click',()=>setExpanded(!expanded));
-    $('workspace-minimize').addEventListener('click',()=>{$('file-workspace').close();setExpanded(false);$('workspace-toggle').focus();});
+    $('workspace-minimize').addEventListener('click',()=>{$('file-workspace').close();setExpanded(false);(items.length?$('workspace-toggle'):$('attachment-menu-trigger')).focus();});
     $('file-workspace-button').addEventListener('click',()=>open(current?.f&&items.includes(current.f)?current.f:items[0]));
     $('clear-files').addEventListener('click',clear);
     $('replay-button').addEventListener('click',replay);
@@ -209,5 +226,5 @@
     if(!p.sources.length&&!p.image)throw Error('No readable text or supported image selected. Open Lens to extract text or remove the file.');
     return p;
   }
-  window.EchoWorkspace={bind,switchChat,adopt,forget,fresh,packet,renderEvidence,render,hasFiles:()=>items.length>0,isBusy:()=>busy,setVision:value=>{visionReady=!!value;$('vision-state').textContent=visionReady?'Image vision enabled · OCR also available':'Image OCR available · full visual understanding not enabled';}};
+  window.EchoWorkspace={bind,open,switchChat,adopt,forget,fresh,packet,renderEvidence,render,hasFiles:()=>items.length>0,isBusy:()=>busy,setVision:value=>{visionReady=!!value;$('vision-state').textContent=visionReady?'Image vision enabled · OCR also available':'Image OCR available · full visual understanding not enabled';if($('file-workspace').open&&current&&canvas)$('lens-image').hidden=!visionReady;}};
 })();

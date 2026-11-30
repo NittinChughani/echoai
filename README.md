@@ -202,3 +202,7 @@ The **ECHO website and user interface** were created by Nittin Chughani. The und
 <p align="center">
   <sub>Made to be useful, built to be shared.</sub>
 </p>
+
+### Opening Lens & Focus
+
+Lens & Focus is available from the composer’s + menu and command palette even before attaching files. Open it to choose files directly; the empty state becomes the existing Lens preview and Focus controls when a file is loaded. OCR and file parsing remain local, and only selected excerpts or a supported visual region are sent with an AI request. Busy states still protect active file operations and AI generation.

@@ -333,7 +333,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const commands=[
       ['New conversation',()=>startNewChat(),'plus'],['Temporary chat',()=>startNewChat(true),'shield'],['Highlights',showHighlights,'bookmark'],
       ['Attach files',()=>{if(!generating&&!workspace.isBusy())$('file-input').click();},'plus'],
-      ['Lens & Focus',()=>{if(workspace.hasFiles())$('file-workspace-button').click();else showToast('Attach a file first.');},'search'],
+      ['Lens & Focus',()=>workspace.open(),'search'],
       ['Replay workflows',()=>$('replay-button').click(),'refresh'],
       ['Create video',()=>{runMode('video');els.input.focus();},'play'],
       ['Switch to ECHO Quick',()=>runMode('quick'),'light'],['Switch to ECHO Balanced',()=>runMode('balanced'),'brain'],['Switch to ECHO Advanced',()=>runMode('advanced'),'brain'],['Switch to ECHO Developer',()=>runMode('developer'),'code'],
@@ -386,9 +386,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('service-status').addEventListener('click',openStatus);$('refresh-status').addEventListener('click',()=>{if(!generating)void checkHealth();});
     $('wide-reading').addEventListener('change',()=>{wideReading=$('wide-reading').checked;applyReading();persist();});
     const wrap=$('attachment-menu-wrap'),trigger=$('attachment-menu-trigger');
-    trigger.addEventListener('click',()=>{const menu=$('attachment-menu'),open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));$('menu-focus').disabled=!workspace.hasFiles();if(open)menu.querySelector('button:not(:disabled)')?.focus();});
+    trigger.addEventListener('click',()=>{const menu=$('attachment-menu'),open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));$('menu-focus').disabled=workspace.isBusy()||generating;if(open)menu.querySelector('button:not(:disabled)')?.focus();});
     $('attachment-menu').addEventListener('click',ev=>{if(ev.target.closest('button')){closeAttachmentMenu();if(!document.querySelector('dialog[open]'))trigger.focus({preventScroll:true});}});
-    $('menu-focus').addEventListener('click',()=>$('file-workspace-button').click());
+    $('menu-focus').addEventListener('click',()=>workspace.open());
     document.addEventListener('pointerdown',ev=>{if(!wrap.contains(ev.target))closeAttachmentMenu();});
     wrap.addEventListener('focusout',ev=>{if(ev.relatedTarget&&!wrap.contains(ev.relatedTarget))closeAttachmentMenu();});
     wrap.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();closeAttachmentMenu();trigger.focus();}});

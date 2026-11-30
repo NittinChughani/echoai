@@ -200,7 +200,9 @@ test('file tools menu and status panel expose existing capabilities',async({page
  const errors=await setup(page,reply);
  await page.locator('#attachment-menu-trigger').click();await expect(page.locator('#attachment-menu')).toBeVisible();
  await expect(page.locator('#attach-button')).toBeVisible();
- await expect(page.locator('#menu-focus')).toBeDisabled();
+ await expect(page.locator('#menu-focus')).toBeEnabled();
+ await page.locator('#menu-focus').click();await expect(page.locator('#file-workspace')).toBeVisible();await expect(page.locator('#workspace-empty')).toBeVisible();
+ await page.locator('#workspace-minimize').click();await page.locator('#attachment-menu-trigger').click();
  await page.locator('#replay-button').click();await expect(page.locator('#replay-dialog')).toBeVisible();
  await page.getByRole('button',{name:'Close Replay'}).click();
  await page.locator('#service-status').click();await expect(page.locator('#status-dialog')).toBeVisible();
@@ -375,4 +377,28 @@ test('Developer analyzes an uploaded image through its own vision route',async({
  await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toContainText('Image analyzed with Developer',{timeout:15000});
  expect(requests[0].path).toBe('/api/advanced-chat');expect(requests[0].data.mode).toBe('developer');expect(requests[0].data.image).toMatch(/^data:image\/jpeg;base64,/);expect(errors).toEqual([]);
+});
+
+test('Lens and Focus opens empty and accepts attachments directly inside the workspace',async({page})=>{
+ const errors=await setup(page,reply);
+ await page.locator('#attachment-menu-trigger').click();
+ await page.locator('#menu-focus').click();
+ await expect(page.locator('#workspace-empty')).toBeVisible();
+ await expect(page.locator('#workspace-content')).toBeHidden();
+ const chooser=page.waitForEvent('filechooser');
+ await page.locator('#workspace-empty-attach').click();
+ await (await chooser).setFiles({name:'focus-test.txt',mimeType:'text/plain',buffer:Buffer.from('Read this selected passage.')});
+ await expect(page.locator('#workspace-empty')).toBeHidden();
+ await expect(page.locator('#workspace-content')).toBeVisible();
+ await expect(page.locator('#lens-text')).toHaveValue('Read this selected passage.');
+ await page.locator('#lens-text').evaluate(el=>{el.focus();el.setSelectionRange(0,9);});
+ await page.locator('#lens-use-text').click();
+ await page.locator('#focus-preview').click();
+ await expect(page.locator('#source-text')).toContainText('Read this');
+ await expect(page.locator('#source-text')).not.toContainText('selected passage');
+ await page.getByRole('button',{name:'Close source'}).click();
+ await page.locator('#workspace-minimize').click();
+ await expect(page.locator('#file-workspace')).toBeHidden();
+ await expect(page.locator('#workspace-count')).toHaveText('1 file attached');
+ expect(errors).toEqual([]);
 });
