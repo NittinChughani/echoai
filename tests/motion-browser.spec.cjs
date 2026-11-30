@@ -152,7 +152,7 @@ test('desktop sidebar collapse, restore and persistence',async({page})=>{
 });
 test('temporary conversations never enter saved history',async({page})=>{
  const errors=await setup(page,reply);
- await page.locator('#temporary-chat').click();
+ await page.locator('#sidebar-workspace-trigger').click();await page.locator('#temporary-chat').click();
  await page.locator('#message-input').fill('private synthetic conversation');
  await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
@@ -165,7 +165,7 @@ test('saved conversations can be highlighted, branched, renamed and pinned',asyn
  await page.locator('#message-input').fill('Original question');await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
  await page.locator('.message.assistant').getByRole('button',{name:'Bookmark',exact:true}).click();
- await page.locator('#open-highlights').click();await expect(page.locator('#highlights-list')).toContainText('Hello ECHO!');
+ await page.locator('#sidebar-workspace-trigger').click();await page.locator('#open-highlights').click();await expect(page.locator('#highlights-list')).toContainText('Hello ECHO!');
  await page.getByRole('button',{name:'Close highlights'}).click();
  await page.locator('.message.assistant').getByRole('button',{name:'Branch',exact:true}).click();
  await expect(page.locator('#current-title')).toContainText('Branch');
@@ -245,7 +245,46 @@ test('manual rename wins over late title; temporary chat does not request naming
  await page.getByRole('button',{name:'Manage Recursion'}).click();await page.getByRole('button',{name:'Rename conversation'}).click();
  await page.locator('#studio-edit-value').fill('My own title');await page.getByRole('button',{name:'Save name'}).click();release();
  await expect(page.locator('#current-title')).toHaveText('My own title');
- await page.locator('#temporary-chat').click();await page.locator('#message-input').fill('A temporary conversation');await page.locator('#send-button').click();
+ await page.locator('#sidebar-workspace-trigger').click();await page.locator('#temporary-chat').click();await page.locator('#message-input').fill('A temporary conversation');await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
  expect(started).toBe(1);expect(errors).toEqual([]);
+});
+
+test('recent chats come before footer tools; workspace disclosure is compact',async({page})=>{
+ const errors=await setup(page,reply);
+ const order=await page.evaluate(()=>['new-chat','search-chats','chat-history','open-settings','sidebar-workspace-trigger'].map(id=>document.getElementById(id).getBoundingClientRect().top));
+ expect(order).toEqual([...order].sort((a,b)=>a-b));
+ await expect(page.locator('#sidebar-workspace-tools')).toBeHidden();
+ await page.locator('#sidebar-workspace-trigger').click();await expect(page.locator('#sidebar-workspace-tools')).toBeVisible();
+ await expect(page.locator('#temporary-chat')).toBeVisible();
+ await page.locator('#sidebar-workspace-trigger').click();await expect(page.locator('#sidebar-workspace-tools')).toBeHidden();
+ expect(errors).toEqual([]);
+});
+test('conversation search finds words, highlights and navigates without changing chat content',async({page})=>{
+ const errors=await setup(page,async(route,headers)=>route.fulfill({json:{response:'First **Echo** match. Another echo match.\n\n'+'Filler paragraph. '.repeat(160)+'\n\nLast ECHO match.'},headers}));
+ await expect(page.locator('#chat-search-trigger')).toBeHidden();
+ await page.locator('#message-input').fill('Explain Echo please');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toContainText('Last ECHO match.');
+ await page.locator('#chat-search-trigger').click();
+ await page.locator('#chat-search-input').fill('echo');
+ await expect(page.locator('#chat-search-count')).toHaveText('4 / 4');
+ await expect(page.locator('mark.echo-search-mark')).toHaveCount(4);
+ await expect(page.locator('mark.is-current')).toHaveText('ECHO');
+ await page.locator('#chat-search-prev').click();
+ await expect(page.locator('#chat-search-count')).toHaveText('3 / 4');
+ await expect(page.locator('mark.is-current')).toHaveText('echo');
+ await page.locator('#chat-search-input').fill('first echo match');
+ await expect(page.locator('#chat-search-count')).toHaveText('1 / 1');
+ await expect(page.locator('strong mark')).toHaveText('Echo');
+ await page.locator('#chat-search-input').fill('not-present');
+ await expect(page.locator('#chat-search-count')).toHaveText('No matches');
+ await expect(page.locator('#chat-search-next')).toBeDisabled();
+ await page.locator('#chat-search-input').fill('echo');
+ await page.locator('#chat-search-close').click();
+ await expect(page.locator('mark.echo-search-mark')).toHaveCount(0);
+ await expect(page.locator('.message.user .message-content')).toHaveText('Explain Echo please');
+ await page.keyboard.press('Control+f');await expect(page.locator('#chat-search-bar')).toBeVisible();
+ await page.locator('#chat-search-input').fill('echo');await page.locator('#new-chat').click();
+ await expect(page.locator('#chat-search-bar')).toBeHidden();
+ await expect(page.locator('#chat-search-trigger')).toBeHidden();expect(errors).toEqual([]);
 });

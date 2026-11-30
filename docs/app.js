@@ -13,6 +13,7 @@
     model: $('model-select'), theme: $('theme-toggle'), settings: $('settings-dialog'),
     instructions: $('instructions-input'), toast: $('toast'), presence: document.querySelector('.presence-pill')
   };
+  const chatSearch=window.EchoChatSearch.create(document,els.messages,els.view);
   const DATA_KEY = 'echo-chat-v2';
   const PREF_KEY = 'echo-prefs-v2';
   const MAX_CHATS = 35;
@@ -331,6 +332,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       ['Lens & Focus',()=>{if(workspace.hasFiles())$('file-workspace-button').click();else showToast('Attach a file first.');},'search'],
       ['Replay workflows',()=>$('replay-button').click(),'refresh'],
       ['Switch to ECHO Quick',()=>runMode('quick'),'light'],['Switch to ECHO Balanced',()=>runMode('balanced'),'brain'],
+      ...(activeChat()?[['Search current conversation',()=>chatSearch.open(),'search']]:[]),
       ['Toggle sidebar',()=>{if(els.sidebar.inert)openSidebar();else closeSidebar(true);},'panel-open'],
       ['Toggle wide reading',()=>{wideReading=!wideReading;applyReading();persist();},'message'],
       ['Switch Dark / Light',toggleTheme,'sun'],['Preferences',()=>openPreferences(false),'settings'],['Service status',openStatus,'refresh']
@@ -358,6 +360,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('attachment-menu').hidden=true;$('attachment-menu-trigger').setAttribute('aria-expanded','false');
   }
   function bindStudio(){
+    const workspaceTrigger=$('sidebar-workspace-trigger'),workspaceTools=$('sidebar-workspace-tools');
+    const toggleTools=open=>{workspaceTools.hidden=!open;workspaceTrigger.setAttribute('aria-expanded',String(open));};
+    workspaceTrigger.addEventListener('click',()=>toggleTools(workspaceTools.hidden));
+    workspaceTools.addEventListener('click',e=>{if(e.target.closest('button'))toggleTools(false);});
     $('close-sidebar').addEventListener('click',()=>{closeSidebar(true);$('open-sidebar').focus();});
     mobileSidebar.addEventListener('change',()=>{els.sidebar.classList.remove('open');applySidebar();});
     $('temporary-chat').addEventListener('click',()=>startNewChat(true));$('exit-temporary').addEventListener('click',()=>startNewChat());
@@ -436,11 +442,13 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function scrollBottom() { els.view.scrollTop = els.view.scrollHeight; }
   function renderMessages(newTurn=false,scroll=true) {
     const chat = activeChat();
+    chatSearch.setChat(chat?.id||null);
     els.messages.replaceChildren();
     if (!chat) {window.EchoMotion?.messages(null,els.messages);return;}
     chat.messages.forEach((m, i) => els.messages.append(messageNode(m, i, chat.messages)));
     window.EchoMotion?.messages(chat,els.messages,newTurn);
-    if(scroll)requestAnimationFrame(scrollBottom);
+    if(chatSearch.isOpen())chatSearch.refresh();
+    else if(scroll)requestAnimationFrame(()=>{if(!chatSearch.isOpen())scrollBottom();});
   }
   function renderAll(newTurn=false) {
     const chat = activeChat();
@@ -573,7 +581,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (!last) return;
     const content = last.querySelector('.message-content');
     if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);last.classList.add('is-streaming');last.dataset.phase='responding';}
-    scrollBottom();
+    if(chatSearch.isOpen())chatSearch.schedule();else scrollBottom();
   }
   class ChatFailure extends Error {
     constructor(message, retryable=false, kind='service') {
@@ -879,7 +887,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   function bind() {
     $('new-chat').addEventListener('click',()=>startNewChat());
-    bindStudio();
+    bindStudio();chatSearch.bind();
     $('open-sidebar').addEventListener('click',openSidebar);
 
     els.scrim.addEventListener('click',()=>closeSidebar());
@@ -913,7 +921,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     });
     document.addEventListener('keydown',e=>{
       if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k') {e.preventDefault();openPalette();}
-      if (e.key==='Escape'&&!document.querySelector('dialog[open]')) closeSidebar();
+      if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='f' && activeChat() && !document.querySelector('dialog[open]')) {e.preventDefault();chatSearch.open();}
+      if (e.key==='Escape'&&!document.querySelector('dialog[open]')) {if(chatSearch.isOpen())chatSearch.close(true);else closeSidebar();}
     });
   }
   $('quick-model-name').textContent = useCloudflare ? '@cf/meta/llama-3.1-8b-instruct-fast' : OVH_MODELS.quick;

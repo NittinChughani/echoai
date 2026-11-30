@@ -51,7 +51,8 @@ Neutral-black Dark mode with selective jade accents, and the existing light jade
 - Rename and pin conversations, grouped by date; delete through a themed confirmation dialog. New saved chats get a local topic label immediately, then one best-effort Quick-model title request after a successful first reply. The title request uses a bounded question/answer excerpt (no file excerpts or file-based answers), does not delay the main response, is not retried, and consumes a small additional share of the free provider allowance. Temporary chats and manual names are excluded. Identifiable legacy auto-truncated titles are migrated locally.
 - **Branch:** fork an earlier message into a new saved conversation. Edit & resend creates a separate branch for text-only user messages; file-based edits require reattachment. Active file workspaces are not copied to a branch.
 - **Highlights:** bookmark responses in saved chats and jump back to them. Highlights are kept with the saved conversation; deleting it or exceeding the local history bounds removes its saved bookmarks.
-- **Command palette:** Ctrl/Cmd+K opens searchable commands and saved chats.
+- **Command palette:** Ctrl/Cmd+K opens searchable commands and saved chats. Workspace tools are grouped below Preferences, leaving conversation history and its title filter directly below New conversation.
+- **Find in conversation:** click the search icon in an open chat or press Ctrl/Cmd+F. Find literal words or phrases in user and assistant messages, including rendered code; highlighted matches support previous/next and Enter/Shift+Enter. Search is local, case-insensitive, and works in temporary chats. It does not search other chats or unrendered file contents.
 - **Temporary chat:** conversation content is kept in memory only and discarded on exit or reload. Prompts still go to the AI provider; explicitly saved Replay workflows and preferences remain independent.
 
 ### ECHO Motion
