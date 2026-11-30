@@ -90,3 +90,8 @@
  html.echo-motion-paused :is(.hero-resonance,.reply-resonance,.mini-resonance) i{animation-play-state:paused!important}
  @keyframes echo-resonate{0%,100%{scale:1 .65}45%{scale:1 1.2}70%{scale:1 .85}}
 }
+
+@media screen and (prefers-reduced-motion:no-preference){
+ .message[data-phase=reconnecting] .reply-resonance i{animation-duration:1.65s;animation-timing-function:ease-in-out}
+ .message[data-phase=responding] .mini-resonance i{animation-duration:.8s}
+}

@@ -50,7 +50,7 @@ Graphite & Jade appearance in Dark and Light modes, a persistent desktop sidebar
 
 - Rename and pin conversations, grouped by date; delete through a themed confirmation dialog.
 - **Branch:** fork an earlier message into a new saved conversation. Edit & resend creates a separate branch for text-only user messages; file-based edits require reattachment. Active file workspaces are not copied to a branch.
-- **Highlights:** bookmark responses in saved chats and jump back to them.
+- **Highlights:** bookmark responses in saved chats and jump back to them. Highlights are kept with the saved conversation; deleting it or exceeding the local history bounds removes its saved bookmarks.
 - **Command palette:** Ctrl/Cmd+K opens searchable commands and saved chats.
 - **Temporary chat:** conversation content is kept in memory only and discarded on exit or reload. Prompts still go to the AI provider; explicitly saved Replay workflows and preferences remain independent.
 

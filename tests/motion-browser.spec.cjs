@@ -177,3 +177,31 @@ test('saved conversations can be highlighted, branched, renamed and pinned',asyn
  await page.locator('#palette-search').fill('wide reading');await page.getByRole('button',{name:'Toggle wide reading'}).click();
  await expect(page.locator('html')).toHaveClass(/wide-reading/);expect(errors).toEqual([]);
 });
+
+test('edit and resend preserves the original; delete confirmation is cancelable',async({page})=>{
+ const requests=[];const errors=await setup(page,async(route,headers)=>{requests.push(route.request().postDataJSON());return reply(route,headers);});
+ await page.locator('#message-input').fill('Original text');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
+ await page.locator('.message.user').getByRole('button',{name:'Edit & resend'}).click();
+ await page.locator('#studio-edit-value').fill('Edited text');await page.getByRole('button',{name:'Resend in branch'}).click();
+ await expect(page.locator('.message.user .message-content')).toHaveText('Edited text');
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
+ expect(requests).toHaveLength(2);expect(requests[1].messages.at(-1).content).toBe('Edited text');
+ await page.getByRole('button',{name:'Manage Edit · Original text'}).click();await page.getByRole('button',{name:'Delete conversation',exact:true}).click();
+ await page.locator('#delete-dialog').getByRole('button',{name:'Cancel'}).click();await expect(page.locator('.chat-entry')).toHaveCount(2);
+ await page.getByRole('button',{name:'Manage Edit · Original text'}).click();await page.getByRole('button',{name:'Delete conversation',exact:true}).click();
+ await page.locator('#confirm-delete').click();await expect(page.locator('.chat-entry')).toHaveCount(1);
+ await page.locator('.chat-entry').click();await expect(page.locator('.message.user .message-content')).toHaveText('Original text');
+ expect(errors).toEqual([]);
+});
+test('file tools menu and status panel expose existing capabilities',async({page})=>{
+ const errors=await setup(page,reply);
+ await page.locator('#attachment-menu-trigger').click();await expect(page.locator('#attachment-menu')).toBeVisible();
+ await expect(page.locator('#attach-button')).toBeVisible();
+ await expect(page.locator('#menu-focus')).toBeDisabled();
+ await page.locator('#replay-button').click();await expect(page.locator('#replay-dialog')).toBeVisible();
+ await page.getByRole('button',{name:'Close Replay'}).click();
+ await page.locator('#service-status').click();await expect(page.locator('#status-dialog')).toBeVisible();
+ await expect(page.locator('#status-current')).toContainText('Cloud AI');
+ expect(errors).toEqual([]);
+});

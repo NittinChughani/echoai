@@ -208,11 +208,11 @@
 .sidebar .mobile-close{display:grid;flex-shrink:0}
 @media(min-width:851px){.sidebar-collapsed .sidebar{margin-left:calc(-1 * var(--sidebar-size));pointer-events:none}.sidebar-collapsed .hamburger{display:grid}.sidebar:not(.open){transform:none}}
 @media(max-width:1150px){:root{--sidebar-size:255px}}
-@media(max-width:850px){.sidebar{width:min(315px,90vw);margin-left:0}.hamburger{display:grid}.sidebar[inert]{visibility:hidden}.sidebar.open{visibility:visible}}
+@media(max-width:850px){.sidebar{width:min(315px,90vw);margin-left:0}.hamburger{display:grid}.sidebar[inert]{visibility:hidden;transition:transform 250ms cubic-bezier(.22,1,.36,1),visibility 0s 250ms}.sidebar.open{visibility:visible;transition:transform 250ms cubic-bezier(.22,1,.36,1),visibility 0s}}
 .studio-nav{display:flex;align-items:center;gap:10px;padding:9px 11px;background:transparent;border:1px solid transparent;color:var(--muted);border-radius:9px;text-align:left;font-size:12px}
 .studio-nav:hover,.studio-nav.active{background:var(--panel2);border-color:var(--stroke);color:var(--text)}
 .studio-nav svg{width:16px;height:16px;color:var(--primary)}
-.studio-nav kbd{margin-left:auto;font:10px inherit;font-size:10px;color:var(--quiet)}
+.studio-nav kbd{margin-left:auto;font-family:inherit;font-size:10px;color:var(--quiet)}
 .sidebar-section-head{margin-top:19px}
 .history-group{font-size:10px;font-weight:750;color:var(--quiet);padding:12px 9px 5px}
 .chat-entry-row>.entry-delete{opacity:1}
@@ -246,3 +246,8 @@
 .is-streaming .mini-resonance i{color:var(--accent)}
 @media(max-width:600px){.wide-reading .messages{width:calc(100% - 29px)}.wide-reading .bottom-area{width:calc(100% - 24px)}.suggestions{grid-template-columns:1fr;max-width:360px}.suggestion{min-height:48px}.hero-orbit{height:55px}.hero-resonance{gap:5px}.hero-resonance i{height:calc(var(--bar) * .8px);width:4px}.topbar{gap:6px}.topbar-actions{flex-shrink:0}.presence-pill{max-width:125px;overflow:hidden}.presence-pill #presence-label{overflow:hidden;text-overflow:ellipsis}.topbar-page{max-width:110px}.temporary-notice{padding:7px 12px}}
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none!important}}
+
+/* Make user-controlled focus and reading states clearly visible. */
+.topbar-actions .presence-pill:focus-visible,.studio-nav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[data-theme=light] .danger-text{color:#a74742}
+@media(max-width:600px){.studio-nav{min-height:37px}.chat-entry-row>.entry-delete{width:30px;height:30px}.topbar-actions{gap:4px}}

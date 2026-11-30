@@ -193,6 +193,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function openSidebar(){
     if(mobileSidebar.matches)els.sidebar.classList.add('open');else{sidebarCollapsed=false;persist();}
     applySidebar();
+    $('close-sidebar').focus({preventScroll:true});
   }
   function applyReading(){document.documentElement.classList.toggle('wide-reading',wideReading);$('wide-reading').checked=wideReading;}
   function leaveTemporary(){
@@ -295,6 +296,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function toggleHighlight(message){
     if(temporaryMode)return;
     message.highlighted=!message.highlighted;persist();renderMessages(false,false);
+    showToast(message.highlighted?'Response bookmarked.':'Bookmark removed.');
   }
   function showHighlights(){
     const list=$('highlights-list');list.replaceChildren();let count=0;
@@ -354,7 +356,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('palette-search').addEventListener('input',renderPalette);
     $('palette-dialog').addEventListener('keydown',ev=>{
       const list=[...$('palette-results').querySelectorAll('button')],index=list.indexOf(document.activeElement);
-      if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();list[(index+(ev.key==='ArrowDown'?1:list.length-1))%list.length]?.focus();}
+      if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();if(list.length)list[index<0?(ev.key==='ArrowDown'?0:list.length-1):(index+(ev.key==='ArrowDown'?1:list.length-1))%list.length]?.focus();}
       else if(ev.key==='Enter'&&document.activeElement===$('palette-search')){ev.preventDefault();list[0]?.click();}
     });
     $('delete-dialog').addEventListener('close',commitDelete);
@@ -365,7 +367,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('wide-reading').addEventListener('change',()=>{wideReading=$('wide-reading').checked;applyReading();persist();});
     const wrap=$('attachment-menu-wrap'),trigger=$('attachment-menu-trigger');
     trigger.addEventListener('click',()=>{const menu=$('attachment-menu'),open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));$('menu-focus').disabled=!workspace.hasFiles();if(open)menu.querySelector('button:not(:disabled)')?.focus();});
-    $('attachment-menu').addEventListener('click',ev=>{if(ev.target.closest('button'))closeAttachmentMenu();});
+    $('attachment-menu').addEventListener('click',ev=>{if(ev.target.closest('button')){closeAttachmentMenu();if(!document.querySelector('dialog[open]'))trigger.focus({preventScroll:true});}});
     $('menu-focus').addEventListener('click',()=>$('file-workspace-button').click());
     document.addEventListener('pointerdown',ev=>{if(!wrap.contains(ev.target))closeAttachmentMenu();});
     wrap.addEventListener('focusout',ev=>{if(ev.relatedTarget&&!wrap.contains(ev.relatedTarget))closeAttachmentMenu();});
@@ -374,6 +376,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function messageNode(message, index, messages) {
     const el = document.createElement('article');
     el.className = `message ${message.role}`;
+    if(message.status==='loading'){el.dataset.phase=message.content?'responding':message.progress&&/reconnect|offline|recovery|trying/i.test(message.progress)?'reconnecting':'thinking';if(message.content)el.classList.add('is-streaming');}
     el.innerHTML = `<div class="message-avatar">${message.role === 'user' ? 'Y' : '<span class="mini-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span>'}</div><div class="message-body"><div class="message-header">${message.role === 'user' ? 'You' : 'ECHO'}</div><div class="message-content"></div><div class="message-actions"></div></div>`;
     const content = el.querySelector('.message-content');
     if (message.status === 'loading' && !message.content) {
@@ -454,6 +457,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('attachment-menu-trigger').disabled=generating;
     if(generating){closeModelPicker();closeAttachmentMenu();}
     workspace.render();
+    if($('status-dialog').open)updateStatusDialog();
   }
   function syncModelPicker(){
     $('model-picker').dataset.mode=model;
@@ -559,7 +563,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const last = els.messages.lastElementChild;
     if (!last) return;
     const content = last.querySelector('.message-content');
-    if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);last.classList.add('is-streaming');}
+    if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);last.classList.add('is-streaming');last.dataset.phase='responding';}
     scrollBottom();
   }
   class ChatFailure extends Error {
