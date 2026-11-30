@@ -486,7 +486,6 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function syncModelPicker(){
     $('model-picker').dataset.mode=model;
     $('model-trigger-label').textContent=MODE_LABEL[model];
-    $('video-mode-note').hidden=model!=='video';
     els.input.placeholder=model==='video'?'Describe the video you want to create…':'Ask ECHO anything...';
     $('model-trigger').setAttribute('aria-label','Choose AI model: '+MODE_LABEL[model]);
     $('model-options').querySelectorAll('[data-model]').forEach(o=>o.setAttribute('aria-selected',String(o.dataset.model===model)));

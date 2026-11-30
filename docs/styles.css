@@ -307,3 +307,6 @@
  .topbar-actions #service-status{padding:0 7px}.topbar-actions #service-status #presence-label{display:none}.topbar-actions #service-status .presence-light{margin:0}
  .topbar-actions .icon-btn{width:30px}.topbar-page{max-width:none}.sidebar .new-chat{margin-top:18px}
 }
+
+/* Waveforms are interactive buttons, with unchanged brand sizing. */
+button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background:transparent;border:0;padding:0;color:var(--text);text-align:left;font:inherit;cursor:pointer}button.hero-orbit.logo-interaction{border:0;padding:0;background:transparent;color:inherit;cursor:pointer}button.logo-interaction:focus-visible{outline:2px solid var(--accent);outline-offset:5px;border-radius:9px}

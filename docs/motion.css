@@ -11,7 +11,7 @@
  .welcome:not([hidden]) .suggestion:nth-child(2){animation-duration:610ms}
  .welcome:not([hidden]) .suggestion:nth-child(3){animation-duration:660ms}
  .welcome:not([hidden]) .suggestion:nth-child(4){animation-duration:710ms}
- .brand-row .logo-mark{animation:echo-orbit-center 600ms var(--echo-ease)}
+
  .new-chat,.icon-btn,.suggestion,.file-tool-button,.workspace-summary,.workspace-minimize,.file-small-btn,.attachment-name,.attachment-remove,.chat-entry,.entry-delete,.message-action,.code-copy,.primary-btn,.secondary-btn,.appearance-switch,.send-button,.stop-button,.model-help-button{
   transition:scale var(--echo-fast) var(--echo-ease),background-color var(--echo-fast) ease,border-color var(--echo-fast) ease,color var(--echo-fast) ease,box-shadow var(--echo-mid) ease
  }
@@ -81,13 +81,17 @@
 }
 
 @media screen and (prefers-reduced-motion:no-preference){
- .hero-resonance i{animation:echo-resonate 1.8s ease-in-out 2;animation-delay:calc(var(--order) * 70ms)}
+ .hero-orbit:not(.logo-interacted) .hero-resonance i{animation:echo-resonate 1.8s ease-in-out 2;animation-delay:calc(var(--order) * 70ms)}
+ .logo-interaction.logo-engaged :is(.hero-resonance,.brand-resonance) i{animation:echo-logo-replay 1.4s ease-in-out infinite;animation-delay:calc(var(--order) * 55ms)}
+ .logo-interaction.logo-tapped:not(.logo-engaged) :is(.hero-resonance,.brand-resonance) i{animation:echo-logo-tap 1.25s ease-in-out 2;animation-delay:calc(var(--order) * 45ms)}
+ @keyframes echo-logo-replay{0%,100%{scale:1 1}30%{scale:1 1.25}65%{scale:1 .55}}
+ @keyframes echo-logo-tap{0%,100%{scale:1 1}30%{scale:1 1.22}65%{scale:1 .58}}
  .reply-resonance i{animation:echo-resonate .9s ease-in-out infinite;animation-delay:calc(var(--order) * 55ms)}
  .is-streaming .mini-resonance i{animation:echo-resonate .8s ease-in-out infinite;animation-delay:calc(var(--order) * 65ms)}
  .studio-popover:not([hidden]){animation:echo-model-menu 220ms var(--echo-ease)}
  .studio-menu-item,.studio-nav{transition:background-color 150ms,border-color 150ms,translate 180ms var(--echo-ease)}
  .studio-menu-item:hover{translate:2px 0}
- html.echo-motion-paused :is(.hero-resonance,.reply-resonance,.mini-resonance) i{animation-play-state:paused!important}
+ html.echo-motion-paused :is(.hero-resonance,.brand-resonance,.reply-resonance,.mini-resonance) i{animation-play-state:paused!important}
  @keyframes echo-resonate{0%,100%{scale:1 .65}45%{scale:1 1.2}70%{scale:1 .85}}
 }
 

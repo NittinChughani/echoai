@@ -295,7 +295,7 @@ async function chooseVideo(page){await page.locator('#model-trigger').click();aw
 test('video mode lives in chat and outputs playable video',async({page})=>{
  test.setTimeout(90000);let calls=0;
  const errors=await setup(page,async(route,headers)=>{calls++;const data=route.request().postDataJSON();expect(data.task).toBe('video-composition');expect(data.videoOptions).toMatchObject({duration:6,ratio:'16:9',resolution:'720p',fps:24});return route.fulfill({json:{videoPlan:true,response:filmPlan},headers});});
- await chooseVideo(page);await expect(page.locator('#video-mode-note')).toBeVisible();
+ await chooseVideo(page);await expect(page.locator('#message-input')).toHaveAttribute('placeholder','Describe the video you want to create…');await expect(page.locator('#video-mode-note')).toHaveCount(0);
  await expect(page.locator('#video-studio')).toHaveCount(0);await expect(page.locator('#create-video')).toHaveCount(0);
  await page.locator('#message-input').fill('A 6 second animated product introduction, 24 fps');await page.locator('#send-button').click();
  await expect(page.locator('.video-activity')).toBeVisible();await expect(page.locator('.video-activity')).not.toHaveAttribute('open','');
@@ -315,4 +315,30 @@ test('video request defaults, network recovery and quota handling',async({page})
  await expect(page.locator('.video-activity-label')).toHaveText('Recovering AI connection',{timeout:8000});
  await expect(page.locator('.message.assistant .message-content')).toContainText('Shared daily free AI allowance',{timeout:10000});
  expect(calls).toBe(2);await expect(page.locator('.message.user .message-content')).toHaveText('Animated introduction');expect(errors).toEqual([]);
+});
+
+test('hero replays on hover and sidebar mark only moves on interaction',async({page})=>{
+ const errors=await setup(page,reply);
+ const hero=page.locator('#hero-logo'),brand=page.locator('#brand-logo');
+ await expect(hero.locator('i').first()).toHaveCSS('animation-name','echo-resonate');
+ await expect(brand.locator('i').first()).toHaveCSS('animation-name','none');
+ await page.waitForTimeout(4200);
+ expect(await hero.locator('i').first().evaluate(el=>el.getAnimations().length)).toBe(0);
+ await hero.hover();await expect(hero.locator('i').first()).toHaveCSS('animation-name','echo-logo-replay');
+ await brand.hover();await expect(brand.locator('i').first()).toHaveCSS('animation-name','echo-logo-replay');
+ await expect(hero.locator('i').first()).toHaveCSS('animation-name','none');
+ await page.locator('#message-input').hover();await expect(brand.locator('i').first()).toHaveCSS('animation-name','none');
+ await brand.focus();await page.keyboard.press('Enter');await expect(brand.locator('i').first()).toHaveCSS('animation-name','echo-logo-tap');
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(brand.locator('i').first()).toHaveCSS('animation-name','none');
+ expect(errors).toEqual([]);
+});
+test('motion film renders continuous movement and a connected shot transition',async({page})=>{
+ await setup(page,reply);
+ const result=await page.evaluate(()=>{
+   const E=window.EchoVideo,p=E.validate({title:'Motion',scenes:[{headline:'Your conversations',body:'Make ideas flow',layout:'split',label:'Intro'},{headline:'Organize documents',body:'A clear workspace',layout:'diagram',label:'Next'},{headline:'Create video',body:'Make it move',layout:'outro',label:'End'}]},{ratio:'16:9',duration:10,style:'editorial',resolution:'720p',fps:30});
+   const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;const ctx=canvas.getContext('2d');
+   const shots=E.shotPlan(p);const frames=[1.3,2.2,shots[1].start,shots[1].start+.2,shots[1].start+.8].map(time=>{E.render(ctx,p,time);return canvas.toDataURL();});
+   return {unique:new Set(frames).size,kinds:shots.map(s=>s.kind),duration:shots.at(-1).end};
+ });
+ expect(result.unique).toBe(5);expect(result.kinds).toEqual(['conversation','documents','frames']);expect(result.duration).toBe(10);
 });

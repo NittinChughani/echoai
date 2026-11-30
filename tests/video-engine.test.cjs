@@ -26,3 +26,17 @@ test('WebM writer validates exact frame count and creates container',async()=>{
  const args={width:1280,height:720,fps:2,duration:1,codec:'vp8',chunks};
  const blob=W.mux(args);assert.equal(blob.type,'video/webm');const b=new Uint8Array(await blob.arrayBuffer());assert.deepEqual([...b.slice(0,4)],[0x1a,0x45,0xdf,0xa3]);assert.throws(()=>W.mux({...args,chunks:chunks.slice(0,1)}));
 });
+
+test('film direction is content-aware with varied shot lengths and exact end',()=>{
+ const p=E.validate({title:'Test',scenes:[{headline:'Chat with ECHO',body:'A conversation',layout:'title'},{headline:'Upload documents',body:'Organize your files',layout:'diagram'},{headline:'Create video',body:'Motion graphics',layout:'outro'}]},o);
+ const shots=E.shotPlan(p);
+ assert.deepEqual(shots.map(x=>x.kind),['conversation','documents','frames']);
+ assert.equal(shots[0].start,0);assert.equal(shots[1].start,shots[0].end);assert.equal(shots.at(-1).end,p.duration);assert.notEqual(shots[0].end,shots[1].end-shots[1].start);
+});
+test('motion film renders overlap and moving objects across all layouts',()=>{
+ const ctx=new Proxy({measureText:s=>({width:s.length*10})},{get:(target,key)=>target[key]||((...args)=>{for(const a of args)if(typeof a==='number')assert.ok(Number.isFinite(a));})});
+ for(const ratio of Object.keys(E.ratios))for(const layout of E.layouts){
+   const p=E.validate({title:'Film',scenes:[{headline:'First shot',body:'Moving forms',layout},{headline:'Second shot',body:'Next moment',layout}]},{...o,ratio});
+   const boundary=E.shotPlan(p)[1].start;for(const time of [0,1,2,boundary,boundary+.15,boundary+.7,12])E.render(ctx,p,time);
+ }
+});

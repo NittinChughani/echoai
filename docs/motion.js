@@ -65,5 +65,25 @@
   root.classList.add('echo-theme-motion');clearTimeout(timer);
   timer=setTimeout(()=>root.classList.remove('echo-theme-motion'),270);
  },true);
+ // Hero animates on entry; both marks respond only to subsequent interaction.
+ for(const id of ['hero-logo','brand-logo']){
+  const logo=document.getElementById(id);if(!logo)continue;
+  let replayTimer;
+  const clear=()=>{clearTimeout(replayTimer);logo.classList.remove('logo-tapped','logo-engaged');};
+  logo.addEventListener('pointerenter',event=>{
+   if(event.pointerType==='touch'||!allowed())return;
+   clear();logo.classList.add('logo-interacted','logo-engaged');
+  });
+  logo.addEventListener('pointerleave',()=>logo.classList.remove('logo-engaged'));
+  logo.addEventListener('pointercancel',clear);
+  logo.addEventListener('click',()=>{
+   if(!allowed()||logo.classList.contains('logo-engaged'))return;
+   clear();logo.classList.add('logo-interacted');
+   // Restart a finite replay on touch or keyboard activation.
+   void logo.offsetWidth;logo.classList.add('logo-tapped');
+   replayTimer=setTimeout(()=>logo.classList.remove('logo-tapped'),3000);
+  });
+  window.addEventListener('pagehide',clear);
+ }
  window.EchoMotion=Object.freeze({messages,stream,workspace});
 })();
