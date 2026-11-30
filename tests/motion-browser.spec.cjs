@@ -1,12 +1,12 @@
 const {test,expect}=require('@playwright/test');
 const base='http://127.0.0.1:8765/';
-async function setup(page,handler,titleHandler=null){
+async function setup(page,handler,titleHandler=null,vision=false){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='127.0.0.1')return route.continue();
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
-  if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,vision:false},headers});
+  if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,vision,developerVision:vision},headers});
   if(url.pathname==='/api/chat'||url.pathname==='/api/advanced-chat'){
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
    const payload=route.request().postDataJSON();
@@ -359,4 +359,20 @@ test('advanced model effort persists and developer uses its own endpoint',async(
  await expect(page.locator('#reasoning-control')).toBeHidden();
  await page.locator('#message-input').fill('Explain a C++ class');await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Developer answer');expect(requests.at(-1).data.mode).toBe('developer');expect(requests.at(-1).path).toBe('/api/advanced-chat');expect(errors).toEqual([]);
+});
+
+test('Developer analyzes an uploaded image through its own vision route',async({page})=>{
+ const requests=[];const errors=await setup(page,async(route,headers)=>{
+   requests.push({path:new URL(route.request().url()).pathname,data:route.request().postDataJSON()});
+   return route.fulfill({json:{response:'Image analyzed with Developer'},headers});
+ },null,true);
+ await expect(page.locator('#vision-state')).toContainText('Image vision enabled');
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Developer/}).click();
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=120;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle='#48a080';ctx.fillRect(0,0,120,80);return c.toDataURL('image/png').split(',')[1]});
+ await page.locator('#file-input').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await page.locator('#message-input').fill('Describe this image');
+ await expect(page.locator('#send-button')).toBeEnabled({timeout:15000});
+ await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toContainText('Image analyzed with Developer',{timeout:15000});
+ expect(requests[0].path).toBe('/api/advanced-chat');expect(requests[0].data.mode).toBe('developer');expect(requests[0].data.image).toMatch(/^data:image\/jpeg;base64,/);expect(errors).toEqual([]);
 });

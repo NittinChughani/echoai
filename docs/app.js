@@ -697,6 +697,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         const data=await response.json().catch(()=>({}));
         const detail=typeof data.error==='string'?data.error:data.error?.message;
         if(advancedMode&&response.status===404)throw new ChatFailure('ECHO Advanced and Developer require the updated Cloudflare Worker. Please ask the site owner to deploy it.');
+        if(attemptMode==='developer'&&packet?.image&&response.status===400&&/invalid advanced chat request|remove images/i.test(detail||''))throw new ChatFailure('Developer image analysis requires the updated Cloudflare Worker. Please ask the site owner to deploy it.');
         const failure=classifyChatFailure(response.status,detail);
         // Respect an explicit Retry-After response even if it is a server error.
         if(response.headers.get('retry-after'))failure.retryable=false;
@@ -741,12 +742,12 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const myController=controller;
     const signal=myController.signal;
     const packet=chat.messages.at(-1)?.filePacket;
-    const requestedMode=packet?.image?'balanced':model==='video'?'balanced':model;
+    const requestedMode=packet?.image?(model==='developer'?'developer':'balanced'):model==='video'?'balanced':model;
     const preference=instructions;
     const allowFallback=useCloudflare&&autoFallback&&!packet?.image;
     const extended=['advanced','developer'].includes(requestedMode),effort=extended&&requestedMode==='advanced'?reasoningEffort:'medium';
     const deadline=Date.now()+(extended?300000:TOTAL_RESPONSE_MS);
-    const target={role:'assistant',content:'',status:'loading',requestedMode,sources:packet?.sources||[],...(packet?.image?{progress:'Analyzing selected image with ECHO Balanced…'}:extended?{progress:requestedMode==='advanced'?'Reasoning · '+effort+' effort…':'Preparing a technical response…'}:{})};
+    const target={role:'assistant',content:'',status:'loading',requestedMode,sources:packet?.sources||[],...(packet?.image?{progress:'Analyzing selected image with '+MODE_LABEL[requestedMode]+'…'}:extended?{progress:requestedMode==='advanced'?'Reasoning · '+effort+' effort…':'Preparing a technical response…'}:{})};
     const requestMessages=chat.messages.filter(m=>m.role==='user'||(m.role==='assistant'&&m.status==='done'))
       .slice(-14).map(m=>({role:m.role,content:m.content.slice(0,extended?(m.role==='user'?12000:24000):6500)}));
     if(packet&&requestMessages.length)requestMessages.at(-1).content=packet.prompt;

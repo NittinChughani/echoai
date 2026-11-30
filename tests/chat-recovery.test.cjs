@@ -39,3 +39,12 @@ test('advanced and developer recover using alternate advanced mode, not Quick',a
  await x.run();assert.deepEqual(x.calls,['advanced','advanced','developer']);assert.equal(x.chat.messages.at(-1).actualMode,'developer');
 });
 test('old Worker route fails explicitly without falling back',async()=>{const x=runtime([{status:404,message:'Not found'}],{mode:'advanced'});await x.run();assert.deepEqual(x.calls,['advanced']);assert.match(x.chat.messages.at(-1).content,/updated Cloudflare Worker/);});
+
+test('Developer image retries stay on Developer rather than switching to text-only Advanced',async()=>{
+ const x=runtime([{network:true},{answer:'Visual answer'}],{mode:'developer',image:true});
+ await x.run();assert.deepEqual(x.calls,['developer','developer']);assert.equal(x.chat.messages.at(-1).actualMode,'developer');
+});
+test('Advanced retains existing Balanced image routing',async()=>{
+ const x=runtime([{answer:'Visual answer'}],{mode:'advanced',image:true});
+ await x.run();assert.deepEqual(x.calls,['balanced']);assert.equal(x.chat.messages.at(-1).actualMode,'balanced');
+});

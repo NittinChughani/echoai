@@ -28,7 +28,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Yo
 ECHO MODEL MODES (if this Cloudflare Worker is configured):
 - ECHO Quick selects Cloudflare Workers AI's @cf/meta/llama-3.1-8b-instruct-fast, intended for quick everyday assistance.
 - ECHO Balanced selects Cloudflare Workers AI's @cf/google/gemma-4-26b-a4b-it, intended for more in-depth answers; actual results and response times vary.
-- ECHO Advanced selects @cf/openai/gpt-oss-120b for advanced reasoning. ECHO Developer selects @cf/qwen/qwen3.8-27b for coding and technical tasks.
+- ECHO Advanced selects @cf/openai/gpt-oss-120b for advanced reasoning. ECHO Developer selects @cf/qwen/qwen3.8-27b for coding, technical tasks and native image analysis. ECHO Advanced is text-only.
 - The four chat modes are names of ECHO's selectable modes, not AI models created or trained by Nittin Chughani. The third-party provider hosts inference. Switching modes changes the model for the next answer.
 - If asked about the currently selected mode, use the current mode provided in this system message. Do not claim to use OVHcloud model identifiers while this Cloudflare backend is active.
 Follow appropriate safety practices. Give helpful age-appropriate answers; do not facilitate dangerous activities, explicit sexual content, self-harm, or harm to others. Provide concise explanations and useful final answers, not private internal reasoning.`;
@@ -116,7 +116,7 @@ export default {
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
-      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function', models:MODELS, visitorsNeedLogin:false, vision:true, videoComposition:true, advancedModels:true }, 200, origin);
+      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function', models:MODELS, visitorsNeedLogin:false, vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
     }
     const extended=pathname==='/api/advanced-chat';
     if (pathname !== '/api/chat' && !extended) return err('Not found.', 404, origin);
@@ -148,7 +148,8 @@ export default {
     } catch {
       return err('Invalid chat request.', 400, origin);
     }
-    if(extended&&(!['advanced','developer'].includes(data?.mode)||data.image!==undefined||data.task!==undefined))return err('Invalid advanced chat request. Select a text model and remove images.',400,origin);
+    if(extended&&(!['advanced','developer'].includes(data?.mode)||data.task!==undefined))return err('Invalid advanced chat request.',400,origin);
+    if(extended&&data.mode==='advanced'&&data.image!==undefined)return err('ECHO Advanced is text-only. Select ECHO Developer or Balanced for image analysis.',400,origin);
     if(!extended&&['advanced','developer'].includes(data?.mode))return err('Use the advanced chat endpoint.',400,origin);
     const messages = validateMessages(data?.messages,extended);
     if (!messages) return err('Please enter a valid message.', 400, origin);
@@ -157,7 +158,7 @@ export default {
     if(videoTask&&(!videoOpts||messages.length!==1||messages[0].content.length>1800||data.image!==undefined))return err('Invalid video composition brief or settings.',400,origin);
     const image = data?.image;
     if(image !== undefined && (typeof image !== 'string' || image.length > MAX_IMAGE_CHARS || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image))) return err('Invalid or oversized image. Select a smaller JPEG region.',400,origin);
-    const mode = image ? 'balanced' : (Object.hasOwn(MODELS, data?.mode) ? data.mode : 'quick');
+    const mode = image && !extended ? 'balanced' : (Object.hasOwn(MODELS, data?.mode) ? data.mode : 'quick');
     const effort=['low','medium','high'].includes(data?.reasoningEffort)?data.reasoningEffort:'medium';
     const preference = typeof data?.instructions === 'string' ? data.instructions.trim().slice(0, 1200) : '';
     if (!env.AI || typeof env.AI.run !== 'function') {
