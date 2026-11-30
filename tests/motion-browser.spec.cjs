@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const base='http://127.0.0.1:8765/';
-async function setup(page,handler){
+async function setup(page,handler,titleHandler=null){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
@@ -9,6 +9,8 @@ async function setup(page,handler){
   if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,vision:false},headers});
   if(url.pathname==='/api/chat'){
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+   const payload=route.request().postDataJSON();
+   if(payload?.instructions?.startsWith('ECHO_TITLE_TASK_V1:'))return titleHandler?titleHandler(route,headers):route.fulfill({status:429,json:{error:'Title unavailable in this mock'},headers});
    return handler(route,headers);
   }
   return route.abort();
@@ -204,4 +206,46 @@ test('file tools menu and status panel expose existing capabilities',async({page
  await page.locator('#service-status').click();await expect(page.locator('#status-dialog')).toBeVisible();
  await expect(page.locator('#status-current')).toContainText('Cloud AI');
  expect(errors).toEqual([]);
+});
+
+test('headline punctuation and neutral dark appearance',async({page})=>{
+ const errors=await setup(page,reply);
+ const period=page.locator('#hero-title .hero-period');
+ await expect(period).toHaveText('.');
+ await expect(period).toHaveCSS('background-image','none');
+ await expect(page.locator('.brand-word')).toHaveText('echo.');
+ await expect(page.locator('.brand-ai')).toHaveCount(0);
+ await expect(page.locator('body')).toHaveCSS('background-color','rgb(13, 13, 13)');
+ await expect(page.locator('.sidebar')).toHaveCSS('background-color','rgb(18, 18, 18)');
+ await page.locator('#theme-toggle').click();
+ await expect(period).toHaveCSS('background-image','none');
+ await expect(period).toHaveCSS('color','rgb(32, 99, 75)');
+ await page.locator('#theme-toggle').click();
+ await expect(period).toHaveCSS('background-image','none');
+ expect(errors).toEqual([]);
+});
+test('new chats get concise generated titles without changing messages',async({page})=>{
+ const requests=[];let titles=0;
+ const errors=await setup(page,async(route,headers)=>{requests.push(route.request().postDataJSON());return reply(route,headers);},async(route,headers)=>{titles++;return route.fulfill({json:{response:'Python Loop Basics'},headers});});
+ const question='Can you explain how for loops work in Python with examples please?';
+ await page.locator('#message-input').fill(question);await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
+ await expect(page.locator('#current-title')).toHaveText('Python Loop Basics');
+ await expect(page.locator('.chat-entry')).toContainText('Python Loop Basics');
+ await expect(page.locator('.message.user .message-content')).toHaveText(question);
+ expect(requests).toHaveLength(1);expect(titles).toBe(1);
+ await page.reload();await page.locator('.chat-entry').click();
+ await expect(page.locator('#current-title')).toHaveText('Python Loop Basics');expect(errors).toEqual([]);
+});
+test('manual rename wins over late title; temporary chat does not request naming',async({page})=>{
+ let release,started=0;const pending=new Promise(r=>{release=r;});
+ const errors=await setup(page,reply,async(route,headers)=>{started++;await pending;try{await route.fulfill({json:{response:'Late Generated Title'},headers});}catch{}});
+ await page.locator('#message-input').fill('Can you explain recursion?');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');await expect.poll(()=>started).toBe(1);
+ await page.getByRole('button',{name:'Manage Recursion'}).click();await page.getByRole('button',{name:'Rename conversation'}).click();
+ await page.locator('#studio-edit-value').fill('My own title');await page.getByRole('button',{name:'Save name'}).click();release();
+ await expect(page.locator('#current-title')).toHaveText('My own title');
+ await page.locator('#temporary-chat').click();await page.locator('#message-input').fill('A temporary conversation');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
+ expect(started).toBe(1);expect(errors).toEqual([]);
 });

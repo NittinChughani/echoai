@@ -46,9 +46,9 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 
 ### ECHO Studio
 
-Graphite & Jade appearance in Dark and Light modes, a persistent desktop sidebar collapse, compact quick actions, optional wide reading, and a consolidated file-tools menu. The service status panel reports gateway connectivity rather than promising model availability.
+Neutral-black Dark mode with selective jade accents, and the existing light jade-accented appearance, a persistent desktop sidebar collapse, compact quick actions, optional wide reading, and a consolidated file-tools menu. The service status panel reports gateway connectivity rather than promising model availability.
 
-- Rename and pin conversations, grouped by date; delete through a themed confirmation dialog.
+- Rename and pin conversations, grouped by date; delete through a themed confirmation dialog. New saved chats get a local topic label immediately, then one best-effort Quick-model title request after a successful first reply. The title request uses a bounded question/answer excerpt (no file excerpts or file-based answers), does not delay the main response, is not retried, and consumes a small additional share of the free provider allowance. Temporary chats and manual names are excluded. Identifiable legacy auto-truncated titles are migrated locally.
 - **Branch:** fork an earlier message into a new saved conversation. Edit & resend creates a separate branch for text-only user messages; file-based edits require reattachment. Active file workspaces are not copied to a branch.
 - **Highlights:** bookmark responses in saved chats and jump back to them. Highlights are kept with the saved conversation; deleting it or exceeding the local history bounds removes its saved bookmarks.
 - **Command palette:** Ctrl/Cmd+K opens searchable commands and saved chats.
