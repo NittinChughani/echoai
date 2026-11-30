@@ -3,7 +3,7 @@
  'use strict';
  const ratios={'16:9':[1280,720],'9:16':[720,1280],'1:1':[720,720]};
  const palettes={editorial:['#101714','#eff5ee','#8ed6bb','#23392e'],kinetic:['#101522','#f3f6ff','#82abff','#253b68'],warm:['#211a15','#fff1db','#f4b86c','#58402b'],mono:['#111111','#f3f3f3','#d9d9d9','#303030']};
- const lengths=[6,12,18,24,30],layouts=['title','split','statement','outro','diagram','chart','wave','orbit'];
+ const lengths=Array.from({length:30},(_,i)=>i+1),layouts=['title','split','statement','outro','diagram','chart','wave','orbit'];
  const resolutions={'720p':1,'1080p':1.5,'1440p':2,'2160p':3};
  function dimensions(o){return ratios[o.ratio].map(v=>Math.round(v*resolutions[o.resolution||'720p']));}
  function bitrate(o){return Math.round(dimensions(o).reduce((a,b)=>a*b,1)*(o.fps||30)*.13);}
@@ -67,7 +67,7 @@
    const [w,h]=ratios[project.ratio],scale=resolutions[project.resolution||'720p'],p=[...palettes[project.style]],unit=Math.min(w,h),pad=unit*.09;
    const duration=project.duration/project.scenes.length,t=clamp(time,0,project.duration-.0001),i=Math.floor(t/duration),s=project.scenes[i],local=t-i*duration;
    if(s.accent)p[2]=s.accent;
-   const enter=ease(local/.65),reveal=ease((local-.12)/.65),out=clamp((duration-local)/.25,0,1);
+   const intro=Math.min(.65,duration*.28),enter=ease(local/intro),reveal=ease((local-Math.min(.12,duration*.06))/intro),out=clamp((duration-local)/Math.min(.25,duration*.18),0,1);
    ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1;ctx.fillStyle=p[0];ctx.fillRect(0,0,w,h);
    ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
    const portrait=h>w;const sx=portrait?pad:w*.66,sy=portrait?h*.69:h*.22,sw=portrait?w-pad*2:w*.29,sh=portrait?h*.22:h*.56;
@@ -93,6 +93,23 @@
    ctx.font='600 '+Math.round(unit*.018)+'px Arial';ctx.textBaseline='bottom';ctx.fillStyle=p[2];ctx.fillText(String(i+1).padStart(2,'0')+' / '+String(project.scenes.length).padStart(2,'0'),pad,h-pad*.76);
  }
  function mime(MediaRecorder){if(!MediaRecorder)return '';return ['video/mp4;codecs=avc1.42001E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(v=>MediaRecorder.isTypeSupported(v))||'';}
- const api={ratios,palettes,lengths,layouts,resolutions,dimensions,bitrate,options,validate,parse,request,sample,render,mime};
+
+ // Prompt options are resolved locally, independently of AI output.
+ function fromPrompt(input){
+   const s=String(input||'');
+   let duration=10,resolution='720p',ratio='16:9',fps=30,style='editorial';
+   const length=s.match(/\b(\d+(?:\.\d+)?)\s*(?:-\s*)?(?:seconds?|secs?|s)\b/i);
+   const minutes=s.match(/\b(\d+(?:\.\d+)?)\s*(?:minutes?|mins?)\b/i);
+   if(length||minutes){const n=length?Number(length[1]):Number(minutes[1])*60;if(!Number.isFinite(n)||n<1||n>30)throw Error('Specify a video duration from 1 to 30 seconds.');duration=Math.round(n);}
+   const quality=s.match(/\b(4k|2160p|2k|1440p|1080p|720p|full\s*hd|uhd|qhd)\b/i);
+   if(quality){const q=quality[1].toLowerCase();resolution=/4k|2160|uhd/.test(q)?'2160p':/2k|1440|qhd/.test(q)?'1440p':/1080|full/.test(q)?'1080p':'720p';}
+   const aspect=s.match(/\b(16\s*:\s*9|9\s*:\s*16|1\s*:\s*1)\b/);
+   if(aspect)ratio=aspect[1].replace(/\s/g,'');else if(/\b(portrait|vertical)\b/i.test(s))ratio='9:16';else if(/\bsquare\b/i.test(s))ratio='1:1';
+   const rate=s.match(/\b(\d+)\s*(?:fps|frames per second)\b/i);
+   if(rate){fps=Number(rate[1]);if(![24,30,60].includes(fps))throw Error('Choose 24, 30 or 60 FPS.');}
+   if(/\b(monochrome|black and white|grayscale)\b/i.test(s))style='mono';else if(/\b(cobalt|kinetic|electric blue)\b/i.test(s))style='kinetic';else if(/\b(amber|warm|copper)\b/i.test(s))style='warm';
+   return options({ratio,style,duration,resolution,fps});
+ }
+ const api={ratios,palettes,lengths,layouts,resolutions,dimensions,bitrate,options,validate,parse,request,sample,render,mime,fromPrompt};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.EchoVideo=Object.freeze(api);
 })(typeof globalThis!=='undefined'?globalThis:this);

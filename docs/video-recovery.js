@@ -46,7 +46,7 @@
      const mode=i===2?'quick':'balanced';
      onState({phase:'design',attempt:i+1,mode,message:'Designing your video with ECHO '+(mode==='quick'?'Quick':'Balanced')+'…'});
      try{
-       const payload=engine.request(brief,options,repair||i===2);payload.mode=mode;
+       const payload=engine.request(brief,options,repair||i===2);if(!payload.task)payload.mode=mode;
        const raw=await request(payload,ctl.signal,activity);
        if(signal.aborted)throw new Failure('Video creation cancelled.','cancel');
        if(timedOut)throw new Failure('AI response timed out.','timeout',true);
@@ -54,7 +54,7 @@
      }catch(err){
        if(signal.aborted)throw new Failure('Video creation cancelled.','cancel');
        if(timedOut)last=new Failure('AI response timed out.','timeout',true);
-       else if(err instanceof Failure)last=err;
+       else if(err instanceof Failure){last=err;if(err.kind==='format')repair=true;}
        else if(err?.kind==='limit'||err?.retryable===false)last=new Failure(err.message,'service');
        else if(err?.retryable||err instanceof TypeError||/failed to fetch|network|connection|stream|empty answer|timeout|timed out|load failed/i.test(err?.message||''))last=new Failure('The AI connection was interrupted.','network',true);
        else last=new Failure(err?.message||'AI video design failed.');

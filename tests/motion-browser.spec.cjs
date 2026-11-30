@@ -289,55 +289,30 @@ test('conversation search finds words, highlights and navigates without changing
  await expect(page.locator('#chat-search-trigger')).toBeHidden();expect(errors).toEqual([]);
 });
 
-test('Motion Studio creates actual video automatically and repairs malformed output',async({page})=>{
- test.setTimeout(90000);
- let calls=0;const errors=await setup(page,async(route,headers)=>{
-   calls++;const data=route.request().postDataJSON();
-   expect(data.instructions).toContain('ECHO_VIDEO_TASK_V1');expect(data.mode).toBe('balanced');
-   return route.fulfill({json:{response:calls===1?'Incomplete JSON: {':'TITLE | Launch Film\nSCENE | A better workflow | Make it simple. | title | INTRO\nSCENE | Start today | Ideas in motion. | outro | FINISH'},headers});
- });
- await page.locator('#attachment-menu-trigger').click();await page.locator('#create-video').click();
- await expect(page.locator('#video-studio')).toBeVisible();
- await page.locator('#video-prompt').fill('A short animated product introduction');
- await page.locator('#video-duration').selectOption('6');await page.locator('#video-resolution').selectOption('720p');
- await page.locator('#video-fps').selectOption('24');
- await page.locator('#video-generate').click();
- await expect(page.locator('#video-download')).toBeVisible({timeout:65000});
- await expect(page.locator('#video-result')).toBeVisible();
- const meta=await page.locator('#video-result').evaluate(async el=>{if(el.readyState<1)await new Promise((resolve,reject)=>{el.addEventListener('loadedmetadata',resolve,{once:true});el.addEventListener('error',()=>reject(Error('Video decode failed')),{once:true});});return {width:el.videoWidth,height:el.videoHeight,duration:el.duration};});
- expect(meta.width).toBe(1280);expect(meta.height).toBe(720);expect(meta.duration).toBeCloseTo(6,0);
- expect(calls).toBe(2);
- await page.locator('.video-edit-details summary').click();await expect(page.locator('.video-scene')).toHaveCount(2);
- await page.locator('.video-scene input').first().fill('A clearer workflow');
- await expect(page.locator('#video-download')).toBeHidden();
- await page.locator('#video-close').click();await expect(page.locator('#video-studio')).toBeHidden();expect(errors).toEqual([]);
-});
 
-test('video network failure recovers automatically and shows elapsed and estimate',async({page})=>{
+const filmPlan={title:'Launch Film',scenes:[{headline:'A better workflow',body:'Make it simple.',label:'INTRO',layout:'title',motion:'rise',accent:'#8ed6bb'},{headline:'Start today',body:'Ideas in motion.',label:'END',layout:'wave',motion:'slide',accent:'#8ed6bb'}]};
+async function chooseVideo(page){await page.locator('#model-trigger').click();await page.getByRole('option',{name:/Create video/}).click();}
+test('video mode lives in chat and outputs playable video',async({page})=>{
  test.setTimeout(90000);let calls=0;
- const errors=await setup(page,async(route,headers)=>{
-   calls++;
-   if(calls===1)return route.abort('failed');
-   await new Promise(r=>setTimeout(r,700));
-   return route.fulfill({json:{response:'TITLE | Recovered Film\nSCENE | Begin | A fresh start | title | INTRO\nSCENE | Finish | Keep moving | wave | END'},headers});
- });
- await page.locator('#attachment-menu-trigger').click();await page.locator('#create-video').click();
- await page.locator('#video-prompt').fill('Animated introduction');await page.locator('#video-duration').selectOption('6');
- await page.locator('#video-resolution').selectOption('720p');await page.locator('#video-fps').selectOption('24');
- await page.locator('#video-generate').click();
- await expect(page.locator('#video-job')).toBeVisible();
- await expect(page.locator('#video-elapsed')).toContainText('Elapsed');
- await expect(page.locator('#video-eta')).not.toBeEmpty();
- await expect(page.locator('#video-phase')).toHaveText('Recovering connection',{timeout:8000});
- await expect(page.locator('#video-download')).toBeVisible({timeout:65000});
- expect(calls).toBe(2);await expect(page.locator('#video-job')).toBeHidden();
- await expect(page.locator('#video-status')).toContainText('created in');expect(errors).toEqual([]);
+ const errors=await setup(page,async(route,headers)=>{calls++;const data=route.request().postDataJSON();expect(data.task).toBe('video-composition');expect(data.videoOptions).toMatchObject({duration:6,ratio:'16:9',resolution:'720p',fps:24});return route.fulfill({json:{videoPlan:true,response:filmPlan},headers});});
+ await chooseVideo(page);await expect(page.locator('#video-mode-note')).toBeVisible();
+ await expect(page.locator('#video-studio')).toHaveCount(0);await expect(page.locator('#create-video')).toHaveCount(0);
+ await page.locator('#message-input').fill('A 6 second animated product introduction, 24 fps');await page.locator('#send-button').click();
+ await expect(page.locator('.video-activity')).toBeVisible();await expect(page.locator('.video-activity')).not.toHaveAttribute('open','');
+ await page.locator('.video-activity-summary').click();await expect(page.locator('.video-activity-log')).toBeVisible();
+ await expect(page.locator('.chat-video-player')).toBeVisible({timeout:65000});
+ const meta=await page.locator('.chat-video-player').evaluate(async el=>{if(el.readyState<1)await new Promise((resolve,reject)=>{el.addEventListener('loadedmetadata',resolve,{once:true});el.addEventListener('error',()=>reject(Error('Video decode failed')),{once:true});});return {width:el.videoWidth,height:el.videoHeight,duration:el.duration};});
+ expect(meta.width).toBe(1280);expect(meta.height).toBe(720);expect(meta.duration).toBeCloseTo(6,0);expect(calls).toBe(1);
+ await expect(page.getByRole('button',{name:'HyperFrames source'})).toBeVisible();expect(errors).toEqual([]);
 });
-test('video quota errors are not retried and brief stays editable',async({page})=>{
- let calls=0;const errors=await setup(page,async(route,headers)=>{calls++;return route.fulfill({status:429,json:{error:'Shared daily free AI allowance reached.'},headers});});
- await page.locator('#attachment-menu-trigger').click();await page.locator('#create-video').click();
- await page.locator('#video-prompt').fill('Retain this brief');await page.locator('#video-generate').click();
- await expect(page.locator('#video-status')).toContainText('Shared daily free AI allowance');
- await expect(page.locator('#video-generate')).toBeEnabled();await expect(page.locator('#video-prompt')).toHaveValue('Retain this brief');
- expect(calls).toBe(1);expect(errors).toEqual([]);
+test('video request defaults, network recovery and quota handling',async({page})=>{
+ test.setTimeout(90000);let calls=0;const errors=await setup(page,async(route,headers)=>{
+   calls++;const data=route.request().postDataJSON();expect(data.videoOptions).toMatchObject({duration:10,ratio:'16:9',resolution:'720p',fps:30});
+   if(calls===1)return route.abort('failed');
+   return route.fulfill({status:429,json:{error:'Shared daily free AI allowance reached.'},headers});
+ });
+ await chooseVideo(page);await page.locator('#message-input').fill('Animated introduction');await page.locator('#send-button').click();
+ await expect(page.locator('.video-activity-label')).toHaveText('Recovering AI connection',{timeout:8000});
+ await expect(page.locator('.message.assistant .message-content')).toContainText('Shared daily free AI allowance',{timeout:10000});
+ expect(calls).toBe(2);await expect(page.locator('.message.user .message-content')).toHaveText('Animated introduction');expect(errors).toEqual([]);
 });
