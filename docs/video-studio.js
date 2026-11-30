@@ -1,8 +1,21 @@
 /* ECHO Motion Studio interface and browser-local video recording. */
 (()=>{
  'use strict';
- const E=window.EchoVideo,$=id=>document.getElementById(id);
+ const E=window.EchoVideo,R=window.EchoVideoRecovery,$=id=>document.getElementById(id);
  let hooks,project=null,time=0,playing=false,frame=0,start=0,job=null,downloadUrl=null;
+ let timing=null,tickTimer=null;
+ function beginTiming(){clearInterval(tickTimer);timing={started:performance.now(),phaseStarted:performance.now(),phase:'design',attempt:1,completed:0,total:0};$('video-job').hidden=false;tickTimer=setInterval(updateTiming,500);updateTiming();}
+ function phase(name,attempt=1){if(!timing)return;timing.phase=name;timing.attempt=attempt;timing.phaseStarted=performance.now();updateTiming();}
+ function endTiming(){clearInterval(tickTimer);tickTimer=null;timing=null;$('video-job').hidden=true;}
+ function updateTiming(){
+   if(!timing)return;const elapsed=(performance.now()-timing.started)/1000,stageElapsed=(performance.now()-timing.phaseStarted)/1000;
+   const {phase:kind,attempt,completed,total}=timing,progress=$('video-progress');
+   $('video-elapsed').textContent='Elapsed '+R.format(elapsed);$('video-frame-count').textContent='';
+   const label={design:'AI design · attempt '+attempt+' of 3',retry:'Recovering connection',offline:'Waiting for connection',render:'Rendering frames',finalize:'Packaging video'}[kind];$('video-phase').textContent=label;
+   if(kind==='render'){progress.value=total?completed/total:0;$('video-frame-count').textContent=completed.toLocaleString()+' / '+total.toLocaleString()+' frames';const remaining=R.eta(stageElapsed,completed,total);$('video-eta').textContent=remaining===null?'Measuring rendering speed…':'Est. '+R.format(remaining)+' remaining';}
+   else{progress.removeAttribute('value');$('video-eta').textContent=kind==='design'?(stageElapsed<90?'Design estimate: '+Math.max(5,Math.ceil(30-stageElapsed))+'–'+Math.max(5,Math.ceil(90-stageElapsed))+'s (rough)':'Taking longer than usual…'):kind==='retry'?'Retrying shortly…':kind==='offline'?'Reconnect to continue':'Finalizing · time varies';}
+   for(const [id,k] of [['video-stage-design','design'],['video-stage-render','render'],['video-stage-finish','finalize']])$(id).classList.toggle('active',kind===k||(k==='design'&&['retry','offline'].includes(kind)));
+ }
  const dialog=()=>$('video-studio'),canvas=()=>$('video-canvas');
  const opts=()=>E.options({ratio:$('video-ratio').value,style:$('video-style').value,duration:Number($('video-duration').value),resolution:$('video-resolution').value,fps:Number($('video-fps').value)});
  const status=s=>{$('video-status').textContent=s;};
@@ -50,12 +63,14 @@
  async function generate(){
    if(job)return;const brief=$('video-prompt').value.trim();if(!brief)return status('Enter a creative brief first.');
    if(!hooks.canGenerate())return status('Finish the active chat and check the AI connection first.');
-   stop();const controller=new AbortController(),task={kind:'generate',cancel:()=>controller.abort()};job=task;controls();status('Designing your video with ECHO Balanced…');
-   const timeout=setTimeout(()=>controller.abort(),60000);
+   stop();const controller=new AbortController(),task={kind:'generate',cancel:()=>controller.abort()};job=task;controls();beginTiming();
    let ready=false;
-   try{const o=opts();let raw=await hooks.request(E.request(brief,o),controller.signal),p;try{p=E.parse(raw,o);}catch(err){if(controller.signal.aborted)throw err;status('Refining the video plan…');raw=await hooks.request(E.request(brief,o,true),controller.signal);p=E.parse(raw,o);}if(controller.signal.aborted)throw Error('Cancelled');load(p);ready=true;status('Design complete. Rendering your video…');}
-   catch(e){status(controller.signal.aborted?'Generation cancelled or timed out. Your previous project is unchanged.':e.message||'Generation failed. Try again.');}
-   finally{clearTimeout(timeout);if(job===task)job=null;controls();}
+   try{
+     const p=await R.run({engine:E,brief,options:opts(),request:hooks.request,signal:controller.signal,onState:state=>{phase(state.phase,state.attempt);status(state.message);}});
+     if(controller.signal.aborted)throw Error('Cancelled');
+     load(p);ready=true;status('Design complete. Rendering your video…');
+   }catch(e){status(controller.signal.aborted?'Video creation cancelled. Your brief and previous project are unchanged.':e.message||'AI design failed. Your brief is retained.');}
+   finally{if(job===task)job=null;controls();if(!ready)endTiming();}
    if(ready)await exportVideo();
  }
  function play(){
@@ -64,21 +79,27 @@
    const tick=now=>{if(!playing)return;time=Math.min(project.duration,(now-start)/1000);draw();if(time>=project.duration)stop();else frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
  }
  async function exportVideo(){
-   if(job||!project)return;let p;try{p=E.validate(project);}catch(e){return status(e.message);}
+   if(job||!project){endTiming();return;}let p;try{p=E.validate(project);}catch(e){endTiming();return status(e.message);}
    stop();revoke();
    const controller=new AbortController(),task={kind:'render',cancel:()=>controller.abort()};
-   job=task;const progress=$('video-progress');progress.hidden=false;progress.value=0;controls();
+   job=task;controls();if(!timing)beginTiming();timing.total=p.duration*p.fps;timing.completed=0;phase('render');
    status('Rendering '+E.dimensions(p).join(' × ')+' · '+p.fps+' FPS…');
-   const timeout=setTimeout(()=>controller.abort(),300000);
+   let stallTimer,reason='';const fail=why=>{reason=why;controller.abort();};
+   const armStall=()=>{clearTimeout(stallTimer);stallTimer=setTimeout(()=>fail('The encoder stopped making progress.'),90000);};
+   const ceiling=setTimeout(()=>fail('The render reached its 20-minute safety limit.'),1200000);
+   armStall();
    try{
-     const blob=await window.EchoVideoEncoder.encode(p,E,controller.signal,value=>{progress.value=value;status('Rendering frames · '+Math.floor(value*100)+'%');});
+     const blob=await window.EchoVideoEncoder.encode(p,E,controller.signal,(value,completed,total)=>{
+       armStall();timing.completed=completed??Math.round(value*timing.total);timing.total=total??timing.total;
+       if(value>=1)phase('finalize');else updateTiming();
+     });
      if(controller.signal.aborted)throw Error('Cancelled');
      if(!blob.size)throw Error('Encoder returned no video.');
      downloadUrl=URL.createObjectURL(blob);const link=$('video-download');link.href=downloadUrl;link.download=filename()+'.webm';link.hidden=false;
      const result=$('video-result');result.src=downloadUrl;result.hidden=false;canvas().hidden=true;
-     status('Video ready · '+E.dimensions(p).join(' × ')+' · '+p.fps+' FPS · '+(blob.size/1048576).toFixed(1)+' MB.');
-   }catch(e){status(controller.signal.aborted?'Video rendering cancelled or timed out. Your editable project is preserved.':e.message||'Video rendering failed.');}
-   finally{clearTimeout(timeout);job=null;progress.hidden=true;controls();}
+     status('Video ready · '+E.dimensions(p).join(' × ')+' · '+p.fps+' FPS · '+(blob.size/1048576).toFixed(1)+' MB · created in '+R.format((performance.now()-timing.started)/1000)+'.');
+   }catch(e){status((reason|| (controller.signal.aborted?'Video rendering cancelled.':e.message||'Video rendering failed.'))+' Your design is preserved. Use Render again (or lower the quality); no new AI request is needed.');}
+   finally{clearTimeout(ceiling);clearTimeout(stallTimer);job=null;endTiming();controls();}
  }
  function open(){
    if(dialog().open)return;
@@ -88,7 +109,7 @@
  function bind(h){
    hooks=h;
    $('open-video-studio').addEventListener('click',open);$('create-video').addEventListener('click',open);
-   $('video-close').addEventListener('click',()=>dialog().close());dialog().addEventListener('cancel',e=>{if(job)e.preventDefault();});dialog().addEventListener('close',stop);
+   $('video-close').addEventListener('click',()=>dialog().close());dialog().addEventListener('cancel',e=>{if(job)e.preventDefault();});dialog().addEventListener('close',()=>{stop();$('video-result').pause();});
    $('video-generate').addEventListener('click',()=>void generate());
    $('video-sample').addEventListener('click',()=>{load(E.sample(opts()));status('Example loaded. This is a built-in demo, not AI-generated.');});
    for(const id of ['video-ratio','video-duration','video-style','video-resolution','video-fps'])$(id).addEventListener('change',applyOptions);

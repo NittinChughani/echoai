@@ -312,3 +312,32 @@ test('Motion Studio creates actual video automatically and repairs malformed out
  await expect(page.locator('#video-download')).toBeHidden();
  await page.locator('#video-close').click();await expect(page.locator('#video-studio')).toBeHidden();expect(errors).toEqual([]);
 });
+
+test('video network failure recovers automatically and shows elapsed and estimate',async({page})=>{
+ test.setTimeout(90000);let calls=0;
+ const errors=await setup(page,async(route,headers)=>{
+   calls++;
+   if(calls===1)return route.abort('failed');
+   await new Promise(r=>setTimeout(r,700));
+   return route.fulfill({json:{response:'TITLE | Recovered Film\nSCENE | Begin | A fresh start | title | INTRO\nSCENE | Finish | Keep moving | wave | END'},headers});
+ });
+ await page.locator('#attachment-menu-trigger').click();await page.locator('#create-video').click();
+ await page.locator('#video-prompt').fill('Animated introduction');await page.locator('#video-duration').selectOption('6');
+ await page.locator('#video-resolution').selectOption('720p');await page.locator('#video-fps').selectOption('24');
+ await page.locator('#video-generate').click();
+ await expect(page.locator('#video-job')).toBeVisible();
+ await expect(page.locator('#video-elapsed')).toContainText('Elapsed');
+ await expect(page.locator('#video-eta')).not.toBeEmpty();
+ await expect(page.locator('#video-phase')).toHaveText('Recovering connection',{timeout:8000});
+ await expect(page.locator('#video-download')).toBeVisible({timeout:65000});
+ expect(calls).toBe(2);await expect(page.locator('#video-job')).toBeHidden();
+ await expect(page.locator('#video-status')).toContainText('created in');expect(errors).toEqual([]);
+});
+test('video quota errors are not retried and brief stays editable',async({page})=>{
+ let calls=0;const errors=await setup(page,async(route,headers)=>{calls++;return route.fulfill({status:429,json:{error:'Shared daily free AI allowance reached.'},headers});});
+ await page.locator('#attachment-menu-trigger').click();await page.locator('#create-video').click();
+ await page.locator('#video-prompt').fill('Retain this brief');await page.locator('#video-generate').click();
+ await expect(page.locator('#video-status')).toContainText('Shared daily free AI allowance');
+ await expect(page.locator('#video-generate')).toBeEnabled();await expect(page.locator('#video-prompt')).toHaveValue('Retain this brief');
+ expect(calls).toBe(1);expect(errors).toEqual([]);
+});

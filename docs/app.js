@@ -929,13 +929,14 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   $('quick-model-name').textContent = useCloudflare ? '@cf/meta/llama-3.1-8b-instruct-fast' : OVH_MODELS.quick;
   $('balanced-model-name').textContent = useCloudflare ? '@cf/google/gemma-4-26b-a4b-it' : OVH_MODELS.balanced;
   workspace.bind({toast:showToast,change:updateSend,isGenerating:()=>generating,getPrompt:()=>els.input.value,prompt:value=>{els.input.value=value;resizeInput();updateSend();els.input.focus();}});
-  window.EchoVideoStudio.bind({canGenerate:()=>useCloudflare&&isValidApi&&!generating,request:async(payload,signal)=>{
+  window.EchoVideoStudio.bind({canGenerate:()=>useCloudflare&&isValidApi&&!generating,request:async(payload,signal,onActivity=()=>{})=>{
     if(!useCloudflare||!isValidApi||generating)throw Error('Finish the active chat first. Motion Studio needs the Cloudflare AI connection.');
     cancelTitleRequest();
     const response=await fetch(apiUrl('/api/chat'),{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(payload),signal});
-    if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(typeof data.error==='string'?data.error:'AI video design is temporarily unavailable.');}
-    let raw='';if((response.headers.get('content-type')||'').includes('text/event-stream'))await readStream(response,chunk=>{raw+=chunk;if(raw.length>16000)throw Error('Video design response exceeded its size limit.');});else{const data=await response.json();raw=typeof data.response==='string'?data.response:'';}
-    return raw;
+    onActivity();
+    if(!response.ok){const data=await response.json().catch(()=>({}));throw window.EchoVideoRecovery.http(response.status,typeof data.error==='string'?data.error:'',response.headers.get('Retry-After'));}
+    let raw='';if((response.headers.get('content-type')||'').includes('text/event-stream'))await readStream(response,chunk=>{onActivity();raw+=chunk;if(raw.length>16000)throw new window.EchoVideoRecovery.Failure('Video design response exceeded its size limit.','format',true);});else{const data=await response.json();raw=typeof data.response==='string'?data.response:'';}
+    onActivity();return raw;
   },getPrompt:()=>els.input.value});
   load();bind();renderAll();resizeInput();void checkHealth();
 })();

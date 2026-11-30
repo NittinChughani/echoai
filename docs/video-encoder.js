@@ -35,7 +35,7 @@
    const [width,height]=engine.dimensions(project),fps=project.fps,frames=project.duration*fps;
    let config,codec;
    for(const candidate of ['vp09.00.51.08','vp09.00.41.08','vp8']){
-     const opt={codec:candidate,width,height,framerate:fps,bitrate:Math.min(65000000,engine.bitrate(project)),latencyMode:'realtime'};
+     const opt={codec:candidate,width,height,framerate:fps,bitrate:Math.min(65000000,Math.floor(130*1024*1024*8/project.duration),engine.bitrate(project)),latencyMode:'realtime'};
      try{const result=await VideoEncoder.isConfigSupported(opt);if(result.supported){config=result.config;codec=candidate==='vp8'?'vp8':'vp9';break;}}catch{}
    }
    if(!config)throw Error('This device cannot encode the selected resolution and frame rate. Choose a lower quality.');
@@ -51,10 +51,9 @@
        check();engine.render(ctx,project,i/fps);
        const timestamp=Math.round(i*1e6/fps),duration=Math.round((i+1)*1e6/fps)-timestamp;
        const frame=new VideoFrame(c,{timestamp,duration});try{encoder.encode(frame,{keyFrame:i%fps===0});}finally{frame.close();}
-       if(encoder.encodeQueueSize>=4||i%12===11){await encoder.flush();check();await new Promise(r=>setTimeout(r,0));}
-       if(i%6===0)onProgress(i/frames);
+       if(encoder.encodeQueueSize>=8||i%12===11){await encoder.flush();check();onProgress(Math.min(chunks.length,frames-1)/frames,Math.min(chunks.length,frames-1),frames);await new Promise(r=>setTimeout(r,0));}
      }
-     await encoder.flush();check();onProgress(1);
+     await encoder.flush();check();if(chunks.length!==frames)throw Error('Encoder did not produce every requested frame.');onProgress(1,frames,frames);
      return mux({width,height,fps,duration:project.duration,codec,chunks});
    }finally{signal.removeEventListener('abort',abort);abort();c.width=c.height=1;}
  }

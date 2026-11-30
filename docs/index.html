@@ -18,11 +18,12 @@
   <script defer src="./file-workspace.js?v=motion-1"></script>
   <script defer src="./chat-titles.js?v=1"></script>
   <script defer src="./chat-search.js?v=1"></script>
-  <link rel="stylesheet" href="./video-studio.css?v=2">
+  <link rel="stylesheet" href="./video-studio.css?v=3">
   <script defer src="./video-engine.js?v=2"></script>
-  <script defer src="./video-encoder.js?v=1"></script>
-  <script defer src="./video-studio.js?v=2"></script>
-  <script defer src="./app.js?v=motion-studio-2"></script>
+  <script defer src="./video-encoder.js?v=2"></script>
+  <script defer src="./video-recovery.js?v=1"></script>
+  <script defer src="./video-studio.js?v=3"></script>
+  <script defer src="./app.js?v=motion-studio-3"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -235,7 +236,7 @@
         <div id="video-timeline" class="video-timeline" aria-label="Scene timeline"></div>
         <div class="video-section-title"><span>04</span><strong>Export</strong></div>
         <div class="video-export-row"><button type="button" class="primary-btn" id="video-export" disabled>Render again</button><button type="button" class="secondary-btn" id="video-cancel" hidden>Cancel</button><a id="video-download" class="secondary-btn" download hidden>Download video</a></div>
-        <progress id="video-progress" max="1" value="0" hidden></progress><p id="video-status" role="status" aria-live="polite" class="video-status">Ready to create.</p><p class="workspace-muted" id="video-support"></p>
+        <div id="video-job" class="video-job" hidden><div class="video-job-heading"><span id="video-phase">Preparing</span><span id="video-elapsed">Elapsed 0s</span></div><progress id="video-progress" max="1" aria-label="Video rendering progress"></progress><div class="video-job-meta"><strong id="video-eta">Estimating…</strong><span id="video-frame-count"></span></div><div class="video-job-stages" aria-hidden="true"><span id="video-stage-design">01 · Design</span><span id="video-stage-render">02 · Render</span><span id="video-stage-finish">03 · Finalize</span></div></div><p id="video-status" role="status" aria-live="polite" class="video-status">Ready to create.</p><p class="workspace-muted" id="video-support"></p>
         <p class="workspace-muted">Projects stay in this open page. Save the project JSON to edit later. Only the written brief is sent to ECHO's AI provider; no video frames are uploaded.</p>
       </section>
     </div>
