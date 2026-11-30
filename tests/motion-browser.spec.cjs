@@ -288,3 +288,29 @@ test('conversation search finds words, highlights and navigates without changing
  await expect(page.locator('#chat-search-bar')).toBeHidden();
  await expect(page.locator('#chat-search-trigger')).toBeHidden();expect(errors).toEqual([]);
 });
+
+test('Motion Studio generates editable storyboard and exports actual video',async({page})=>{
+ test.setTimeout(45000);
+ const errors=await setup(page,async(route,headers)=>{
+   const data=route.request().postDataJSON();
+   expect(data.instructions).toContain('ECHO_VIDEO_TASK_V1');expect(data.mode).toBe('balanced');
+   return route.fulfill({json:{response:JSON.stringify({title:'Launch Film',scenes:[{headline:'A better workflow',body:'Make it simple.',label:'INTRO',layout:'title'},{headline:'Start today',body:'Ideas in motion.',label:'FINISH',layout:'outro'}]})},headers});
+ });
+ await page.locator('#attachment-menu-trigger').click();await page.locator('#create-video').click();
+ await expect(page.locator('#video-studio')).toBeVisible();
+ await page.locator('#video-prompt').fill('A short animated product introduction');
+ await page.locator('#video-duration').selectOption('6');
+ await page.locator('#video-generate').click();
+ await expect(page.locator('.video-scene')).toHaveCount(2);
+ await expect(page.locator('.video-scene input').first()).toHaveValue('A better workflow');
+ await page.locator('.video-scene input').first().fill('A clearer workflow');
+ await page.locator('#video-seek').fill('3.5');
+ await expect(page.locator('#video-time')).toContainText('0:03');
+ const supported=await page.locator('#video-export').isEnabled();
+ expect(supported).toBe(true);
+ await page.locator('#video-export').click();
+ await expect(page.locator('#video-download')).toBeVisible({timeout:20000});
+ const bytes=await page.locator('#video-download').evaluate(async el=>(await fetch(el.href).then(r=>r.blob())).size);
+ expect(bytes).toBeGreaterThan(1000);
+ await page.locator('#video-close').click();await expect(page.locator('#video-studio')).toBeHidden();expect(errors).toEqual([]);
+});

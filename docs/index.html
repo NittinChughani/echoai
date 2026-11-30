@@ -18,7 +18,10 @@
   <script defer src="./file-workspace.js?v=motion-1"></script>
   <script defer src="./chat-titles.js?v=1"></script>
   <script defer src="./chat-search.js?v=1"></script>
-  <script defer src="./app.js?v=chat-search-1"></script>
+  <link rel="stylesheet" href="./video-studio.css?v=1">
+  <script defer src="./video-engine.js?v=1"></script>
+  <script defer src="./video-studio.js?v=1"></script>
+  <script defer src="./app.js?v=motion-studio-1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -69,6 +72,7 @@
         <button class="sidebar-action sidebar-workspace-trigger" id="sidebar-workspace-trigger" type="button" aria-expanded="false" aria-controls="sidebar-workspace-tools"><svg><use href="#i-panel-open"/></svg><span>Workspace</span><svg class="small-chevron"><use href="#i-chevron-down"/></svg></button>
         <div id="sidebar-workspace-tools" class="sidebar-workspace-tools" hidden>
       <button class="studio-nav" id="temporary-chat" type="button"><svg><use href="#i-shield"/></svg><span>Temporary chat</span></button>
+      <button class="studio-nav" id="open-video-studio" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span>Create video</span></button>
       <button class="studio-nav" id="open-highlights" type="button"><svg><use href="#i-bookmark"/></svg><span>Highlights</span></button>
       <button class="studio-nav" id="open-palette" type="button"><svg><use href="#i-search"/></svg><span>Command palette</span><kbd>Ctrl K</kbd></button>
         </div>
@@ -143,6 +147,7 @@
               <div class="composer-left">
                 <div id="attachment-menu-wrap" class="attachment-menu-wrap"><button type="button" class="file-tool-button" id="attachment-menu-trigger" aria-label="File tools" aria-expanded="false" aria-controls="attachment-menu"><svg><use href="#i-plus"/></svg></button>
                 <div id="attachment-menu" class="studio-popover attachment-menu" hidden>
+                  <button type="button" id="create-video" class="studio-menu-item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span>Create video</span></button>
                   <button type="button" id="attach-button" class="studio-menu-item"><svg><use href="#i-plus"/></svg><span>Attach files</span></button>
                   <button type="button" id="menu-focus" class="studio-menu-item"><svg><use href="#i-search"/></svg><span>Lens &amp; Focus</span></button>
                   <button type="button" id="replay-button" class="studio-menu-item"><svg><use href="#i-refresh"/></svg><span>Replay workflows</span></button>
@@ -209,6 +214,31 @@
   <dialog id="highlights-dialog" class="file-dialog studio-dialog" aria-labelledby="highlights-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO HIGHLIGHTS</span><h2 id="highlights-title">Saved responses</h2><p>Bookmarks are stored in this browser.</p></div><form method="dialog"><button class="file-close" aria-label="Close highlights">×</button></form></div><div id="highlights-list" class="studio-list"></div></dialog>
   <dialog id="palette-dialog" class="file-dialog studio-dialog palette-dialog" aria-labelledby="palette-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="palette-title">Command palette</h2></div><form method="dialog"><button class="file-close" aria-label="Close command palette">×</button></form></div><input id="palette-search" type="search" placeholder="Find a chat or command…" aria-label="Search commands" autocomplete="off"><div id="palette-results" class="studio-list"></div></dialog>
   <dialog id="status-dialog" class="file-dialog studio-dialog" aria-labelledby="status-title"><div class="file-dialog-head"><div><span class="file-kicker">SERVICE STATUS</span><h2 id="status-title">Connection</h2><p id="status-description"></p></div><form method="dialog"><button class="file-close" aria-label="Close service status">×</button></form></div><div class="status-information"><strong id="status-current"></strong><p>A reachable gateway does not guarantee model availability. ECHO uses a shared free AI allowance; temporary failures and provider limits are possible.</p><p>Recovery retries are bounded, your question stays in the conversation, and partial answers are preserved.</p></div><button type="button" class="secondary-btn" id="refresh-status">Check connection</button></dialog>
+  <dialog id="video-studio" class="file-dialog video-studio" aria-labelledby="video-studio-title">
+    <div class="file-dialog-head"><div><span class="file-kicker">ECHO / CREATIVE TOOLS</span><h2 id="video-studio-title">Motion Studio</h2><p>From a brief to an animated video. Design with AI, render on your device.</p></div><button type="button" id="video-close" class="file-close" aria-label="Close Motion Studio">×</button></div>
+    <div class="video-layout">
+      <section class="video-brief">
+        <div class="video-section-title"><span>01</span><strong>Creative brief</strong></div>
+        <label for="video-prompt">What are we creating?</label>
+        <textarea id="video-prompt" maxlength="1800" rows="5" placeholder="A minimalist launch film introducing a productivity app. Bold type, confident transitions, clean geometric shapes."></textarea>
+        <div class="video-settings"><label>Format<select id="video-ratio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><label>Length<select id="video-duration"><option value="6">6 seconds</option><option value="12" selected>12 seconds</option><option value="18">18 seconds</option><option value="24">24 seconds</option></select></label><label>Art direction<select id="video-style"><option value="editorial">Editorial / jade</option><option value="kinetic">Kinetic / cobalt</option><option value="warm">Studio / amber</option><option value="mono">Monochrome</option></select></label></div>
+        <div class="video-generate-row"><button type="button" class="primary-btn" id="video-generate">Generate storyboard</button><button type="button" class="secondary-btn" id="video-sample">Try example</button></div>
+        <p class="workspace-muted">AI writes a scene plan, not footage. One Balanced-model request per generation. Preview, editing and export use no AI quota. Silent video; no stock footage or audio generation.</p>
+        <div class="video-section-title"><span>02</span><strong>Scene editor</strong></div><div id="video-scenes" class="video-scenes"><p class="workspace-muted">Generate a storyboard or load the example to begin.</p></div>
+        <div class="video-project-tools"><button type="button" class="file-small-btn" id="video-project-save" disabled>Save project JSON</button><button type="button" class="file-small-btn" id="video-project-open">Open project</button><input type="file" id="video-project-file" accept=".json,application/json" hidden></div>
+      </section>
+      <section class="video-preview">
+        <div class="video-section-title"><span>03</span><strong>Live preview</strong><small id="video-format-label">720p · 30 FPS</small></div>
+        <div class="video-stage"><canvas id="video-canvas" width="1280" height="720" aria-label="Animated video preview"></canvas></div>
+        <div class="video-transport"><button type="button" class="secondary-btn" id="video-play" disabled>Play</button><input id="video-seek" type="range" min="0" max="12" value="0" step="0.01" aria-label="Preview timeline" disabled><span id="video-time">0:00 / 0:12</span></div>
+        <div id="video-timeline" class="video-timeline" aria-label="Scene timeline"></div>
+        <div class="video-section-title"><span>04</span><strong>Export</strong></div>
+        <div class="video-export-row"><button type="button" class="primary-btn" id="video-export" disabled>Render video</button><button type="button" class="secondary-btn" id="video-cancel" hidden>Cancel</button><a id="video-download" class="secondary-btn" download hidden>Download video</a></div>
+        <progress id="video-progress" max="1" value="0" hidden></progress><p id="video-status" role="status" aria-live="polite" class="video-status">Ready to create.</p><p class="workspace-muted" id="video-support"></p>
+        <p class="workspace-muted">Projects stay in this open page. Save the project JSON to edit later. Only the written brief is sent to ECHO's AI provider; no video frames are uploaded.</p>
+      </section>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

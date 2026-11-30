@@ -55,6 +55,10 @@ Neutral-black Dark mode with selective jade accents, and the existing light jade
 - **Find in conversation:** click the search icon in an open chat or press Ctrl/Cmd+F. Find literal words or phrases in user and assistant messages, including rendered code; highlighted matches support previous/next and Enter/Shift+Enter. Search is local, case-insensitive, and works in temporary chats. It does not search other chats or unrendered file contents.
 - **Temporary chat:** conversation content is kept in memory only and discarded on exit or reload. Prompts still go to the AI provider; explicitly saved Replay workflows and preferences remain independent.
 
+### ECHO Motion Studio — create video
+
+Open **Create video** from the composer + menu, sidebar Workspace or command palette. Describe a short animated explainer, launch film or title sequence, choose a visual direction, aspect ratio and length (6–24 seconds), then generate a storyboard using the existing Balanced model. Edit each scene, preview/scrub the timeline, save/reopen a JSON project and render a real silent video in the browser. Landscape is 1280×720, portrait 720×1280, square 720×720; target 30 FPS. MP4 is offered when the browser encoder supports it; otherwise WebM. No additional backend deployment, external video API, generated-code execution or cloud video storage. The renderer uses predefined geometric compositions and does not create photorealistic footage, narration or audio. Rendering is real time and requires a visible tab. AI storyboard generation consumes the existing shared allowance; the example and local editing/export do not. Project contents are session-only unless exported. The renderer validates imported JSON and AI output.
+
 ### ECHO Motion
 
 Subtle, state-aware motion for the welcome screen, conversation turns, first streamed content, the animated custom model picker, connection feedback, file workspace, dialogs, mobile navigation and Dark/Light switching. No artificial typing delays or reanimation of saved chat history. Native browser effects respect reduced motion and do not alter the AI provider or file processing. See [motion design and tests](docs/MOTION.md).
