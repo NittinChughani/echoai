@@ -18,10 +18,11 @@
   <script defer src="./file-workspace.js?v=motion-1"></script>
   <script defer src="./chat-titles.js?v=1"></script>
   <script defer src="./chat-search.js?v=1"></script>
-  <link rel="stylesheet" href="./video-studio.css?v=1">
-  <script defer src="./video-engine.js?v=1"></script>
-  <script defer src="./video-studio.js?v=1"></script>
-  <script defer src="./app.js?v=motion-studio-1"></script>
+  <link rel="stylesheet" href="./video-studio.css?v=2">
+  <script defer src="./video-engine.js?v=2"></script>
+  <script defer src="./video-encoder.js?v=1"></script>
+  <script defer src="./video-studio.js?v=2"></script>
+  <script defer src="./app.js?v=motion-studio-2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -221,19 +222,19 @@
         <div class="video-section-title"><span>01</span><strong>Creative brief</strong></div>
         <label for="video-prompt">What are we creating?</label>
         <textarea id="video-prompt" maxlength="1800" rows="5" placeholder="A minimalist launch film introducing a productivity app. Bold type, confident transitions, clean geometric shapes."></textarea>
-        <div class="video-settings"><label>Format<select id="video-ratio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><label>Length<select id="video-duration"><option value="6">6 seconds</option><option value="12" selected>12 seconds</option><option value="18">18 seconds</option><option value="24">24 seconds</option></select></label><label>Art direction<select id="video-style"><option value="editorial">Editorial / jade</option><option value="kinetic">Kinetic / cobalt</option><option value="warm">Studio / amber</option><option value="mono">Monochrome</option></select></label></div>
-        <div class="video-generate-row"><button type="button" class="primary-btn" id="video-generate">Generate storyboard</button><button type="button" class="secondary-btn" id="video-sample">Try example</button></div>
-        <p class="workspace-muted">AI writes a scene plan, not footage. One Balanced-model request per generation. Preview, editing and export use no AI quota. Silent video; no stock footage or audio generation.</p>
-        <div class="video-section-title"><span>02</span><strong>Scene editor</strong></div><div id="video-scenes" class="video-scenes"><p class="workspace-muted">Generate a storyboard or load the example to begin.</p></div>
-        <div class="video-project-tools"><button type="button" class="file-small-btn" id="video-project-save" disabled>Save project JSON</button><button type="button" class="file-small-btn" id="video-project-open">Open project</button><input type="file" id="video-project-file" accept=".json,application/json" hidden></div>
+        <div class="video-settings"><label>Format<select id="video-ratio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label><label>Length<select id="video-duration"><option value="6">6 seconds</option><option value="12" selected>12 seconds</option><option value="18">18 seconds</option><option value="24">24 seconds</option><option value="30">30 seconds</option></select></label><label>Art direction<select id="video-style"><option value="editorial">Editorial / jade</option><option value="kinetic">Kinetic / cobalt</option><option value="warm">Studio / amber</option><option value="mono">Monochrome</option></select></label><label>Resolution<select id="video-resolution"><option value="720p">HD · 720p</option><option value="1080p" selected>Full HD · 1080p</option><option value="1440p">QHD · 1440p (2K)</option><option value="2160p">UHD · 2160p (4K)</option></select></label><label>Frame rate<select id="video-fps"><option value="24">24 FPS</option><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select></label></div>
+        <div class="video-generate-row"><button type="button" class="primary-btn" id="video-generate">Create video</button><button type="button" class="secondary-btn" id="video-sample">Try example</button></div>
+        <p class="workspace-muted">Prompt-to-video motion graphics. ECHO creates and renders the animation automatically. Optional editing is available after generation. No realistic footage or generated audio.</p>
+        <details class="video-edit-details"><summary>Advanced scene editor</summary><div id="video-scenes" class="video-scenes"><p class="workspace-muted">Create a video or load the example to begin.</p></div>
+        <div class="video-project-tools"><button type="button" class="file-small-btn" id="video-project-save" disabled>Save project JSON</button><button type="button" class="file-small-btn" id="video-project-open">Open project</button><input type="file" id="video-project-file" accept=".json,application/json" hidden></div></details>
       </section>
       <section class="video-preview">
-        <div class="video-section-title"><span>03</span><strong>Live preview</strong><small id="video-format-label">720p · 30 FPS</small></div>
-        <div class="video-stage"><canvas id="video-canvas" width="1280" height="720" aria-label="Animated video preview"></canvas></div>
+        <div class="video-section-title"><span>03</span><strong>Live preview</strong><small id="video-format-label">1080p · 30 FPS</small></div>
+        <div class="video-stage"><canvas id="video-canvas" width="1280" height="720" aria-label="Animated video preview"></canvas><video id="video-result" controls playsinline preload="metadata" hidden aria-label="Generated video"></video></div>
         <div class="video-transport"><button type="button" class="secondary-btn" id="video-play" disabled>Play</button><input id="video-seek" type="range" min="0" max="12" value="0" step="0.01" aria-label="Preview timeline" disabled><span id="video-time">0:00 / 0:12</span></div>
         <div id="video-timeline" class="video-timeline" aria-label="Scene timeline"></div>
         <div class="video-section-title"><span>04</span><strong>Export</strong></div>
-        <div class="video-export-row"><button type="button" class="primary-btn" id="video-export" disabled>Render video</button><button type="button" class="secondary-btn" id="video-cancel" hidden>Cancel</button><a id="video-download" class="secondary-btn" download hidden>Download video</a></div>
+        <div class="video-export-row"><button type="button" class="primary-btn" id="video-export" disabled>Render again</button><button type="button" class="secondary-btn" id="video-cancel" hidden>Cancel</button><a id="video-download" class="secondary-btn" download hidden>Download video</a></div>
         <progress id="video-progress" max="1" value="0" hidden></progress><p id="video-status" role="status" aria-live="polite" class="video-status">Ready to create.</p><p class="workspace-muted" id="video-support"></p>
         <p class="workspace-muted">Projects stay in this open page. Save the project JSON to edit later. Only the written brief is sent to ECHO's AI provider; no video frames are uploaded.</p>
       </section>

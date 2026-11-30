@@ -933,8 +933,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if(!useCloudflare||!isValidApi||generating)throw Error('Finish the active chat first. Motion Studio needs the Cloudflare AI connection.');
     cancelTitleRequest();
     const response=await fetch(apiUrl('/api/chat'),{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(payload),signal});
-    if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(typeof data.error==='string'?data.error:'AI storyboard generation is temporarily unavailable.');}
-    let raw='';if((response.headers.get('content-type')||'').includes('text/event-stream'))await readStream(response,chunk=>{raw+=chunk;if(raw.length>16000)throw Error('Storyboard response exceeded its size limit.');});else{const data=await response.json();raw=typeof data.response==='string'?data.response:'';}
+    if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(typeof data.error==='string'?data.error:'AI video design is temporarily unavailable.');}
+    let raw='';if((response.headers.get('content-type')||'').includes('text/event-stream'))await readStream(response,chunk=>{raw+=chunk;if(raw.length>16000)throw Error('Video design response exceeded its size limit.');});else{const data=await response.json();raw=typeof data.response==='string'?data.response:'';}
     return raw;
   },getPrompt:()=>els.input.value});
   load();bind();renderAll();resizeInput();void checkHealth();
