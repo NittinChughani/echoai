@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 test('native motion assets and accessibility guards are present',()=>{
  const h=read('docs/index.html'),css=read('docs/motion.css');
- for(const s of ['motion.css','motion.js'])assert.equal(h.split('./'+s+'?v=1').length,2);
+ for(const s of ['motion.css','motion.js'])assert.equal(h.split('./'+s+'?v=').length,2);
  assert.ok(h.indexOf('./motion.js')<h.indexOf('./app.js'));
  assert.match(css,/@media screen and \(prefers-reduced-motion:no-preference\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);

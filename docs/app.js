@@ -584,7 +584,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         try{
           await performChatAttempt(chat,target,requestMessages,attemptMode,preference,signal,timeout,packet);
           target.status='done';target.progress='';
-          setPresence('ready','Cloud AI · Free','AI response received. Shared daily limits still apply.');
+          setPresence('ready',useCloudflare?'Cloud AI · Free':'Free AI · limited','AI response received. Shared daily limits still apply.');
           break;
         }catch(e){
           networkOnly=networkOnly&&e.kind==='network';
@@ -666,8 +666,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
         if(!res.ok)throw Error('Health check failed');
         const status=await res.json();
+        if(status.ready)workspace.setVision(status.vision===true);
         if(version!==healthVersion||generating)return;
-        workspace.setVision(status.ready&&status.vision===true);
         if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');
         else setPresence('limited','AI setup needed','The AI binding is not ready.');
         return;
