@@ -59,7 +59,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   const RECOVERY_DELAYS = [0,2500,8000,12000];
   const TOTAL_RESPONSE_MS = 150000;
   let healthVersion=0;
-  const MODE_LABEL = { quick:'ECHO Quick', balanced:'ECHO Balanced', video:'Create video' };
+  const MODE_LABEL = { quick:'ECHO Quick', balanced:'ECHO Balanced', advanced:'ECHO Advanced', developer:'ECHO Developer', video:'Create video' };
+  let reasoningEffort='medium';
 
   function uid() {
     if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
@@ -78,7 +79,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
           .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.highlighted?{highlighted:true}:{}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}), ...(m.videoMode?{videoMode:true}:{}), ...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan,videoFailed:m.status==='error'}: {}) }))
       }));
       localStorage.setItem(DATA_KEY, JSON.stringify(data));
-      localStorage.setItem(PREF_KEY, JSON.stringify({ theme, model, instructions, autoFallback, sidebarCollapsed, wideReading }));
+      localStorage.setItem(PREF_KEY, JSON.stringify({ theme, model, instructions, autoFallback, sidebarCollapsed, wideReading, reasoningEffort }));
     } catch { showToast('Browser storage is full or unavailable. Export your chat to keep it.'); }
   }
   function restoreVideo(m){if(m.role!=='assistant'||typeof m.videoId!=='string'||!m.videoPlan)return {};try{return {videoId:m.videoId.slice(0,100),videoPlan:window.EchoVideo.validate(m.videoPlan),...(m.videoFailed===true?{status:'error'}:{})};}catch{return {};}}
@@ -89,14 +90,15 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         id: c.id, title: c.title.slice(0, 100), updated: Number(c.updated) || Date.now(), pinned:c.pinned===true,
         titleSource:['local','generated','manual','branch'].includes(c.titleSource)?c.titleSource:'manual',titleAttempted:c.titleAttempted===true,
         messages: c.messages.filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
-          .slice(-55).map(m => ({ role: m.role, content: m.content.slice(0, 6500), status: 'done', ...(m.role === 'assistant' && Object.hasOwn(MODE_LABEL,m.actualMode) ? {actualMode:m.actualMode, requestedMode:Object.hasOwn(MODE_LABEL,m.requestedMode)?m.requestedMode:m.actualMode} : {}), ...(m.role === 'assistant' && m.interrupted === true ? {interrupted:true} : {}), ...(m.role==='assistant'&&m.highlighted===true?{highlighted:true}:{}), ...(m.role==='user'&&Array.isArray(m.fileNames)?{fileNames:m.fileNames.filter(x=>typeof x==='string').slice(0,4).map(x=>x.slice(0,160))}:{}), ...(m.role==='user'&&m.videoMode===true?{videoMode:true}:{}), ...restoreVideo(m) }))
+          .slice(-55).map(m => ({ role: m.role, content: m.content.slice(0, 24000), status: 'done', ...(m.role === 'assistant' && Object.hasOwn(MODE_LABEL,m.actualMode) ? {actualMode:m.actualMode, requestedMode:Object.hasOwn(MODE_LABEL,m.requestedMode)?m.requestedMode:m.actualMode} : {}), ...(m.role === 'assistant' && m.interrupted === true ? {interrupted:true} : {}), ...(m.role==='assistant'&&m.highlighted===true?{highlighted:true}:{}), ...(m.role==='user'&&Array.isArray(m.fileNames)?{fileNames:m.fileNames.filter(x=>typeof x==='string').slice(0,4).map(x=>x.slice(0,160))}:{}), ...(m.role==='user'&&m.videoMode===true?{videoMode:true}:{}), ...restoreVideo(m) }))
       }));
     // Migrate only titles matching the old first-message truncation.
     if(Array.isArray(saved))for(const chat of chats){const old=saved.find(c=>c?.id===chat.id);const first=chat.messages.find(m=>m.role==='user');if(old&&!old.titleSource&&first&&chat.title===first.content.replace(/\s+/g,' ').slice(0,48)){chat.title=titles.local(first.content,first.fileNames);chat.titleSource='local';chat.titleAttempted=true;}}
     const prefs = readJson(PREF_KEY, {});
     // Migrate legacy appearance settings into the two supported modes.
     theme = prefs.theme === 'light' || prefs.theme === 'lavender' ? 'light' : 'dark';
-    if (['quick','video'].includes(prefs.model)) model = prefs.model;
+    if (['quick','video','advanced','developer'].includes(prefs.model)) model = prefs.model;
+    if(['low','medium','high'].includes(prefs.reasoningEffort))reasoningEffort=prefs.reasoningEffort;
     autoFallback = prefs.autoFallback !== false;
     sidebarCollapsed=prefs.sidebarCollapsed===true;wideReading=prefs.wideReading===true;
     applySidebar();applyReading();
@@ -303,7 +305,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function editMessage(index,message){
     if(generating||workspace.isBusy())return showToast('Finish the current operation first.');
     if(message.fileNames?.length)return showToast('Reattach the original files in a new chat to edit a file-based question.');
-    editDialog('Edit & resend','Creates a new conversation from this point. The original stays intact.',message.content,6500,value=>branchChat(index,value),'Resend in branch');
+    editDialog('Edit & resend','Creates a new conversation from this point. The original stays intact.',message.content,['advanced','developer'].includes(model)?12000:6500,value=>branchChat(index,value),'Resend in branch');
   }
   function toggleHighlight(message){
     if(temporaryMode)return;
@@ -334,7 +336,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       ['Lens & Focus',()=>{if(workspace.hasFiles())$('file-workspace-button').click();else showToast('Attach a file first.');},'search'],
       ['Replay workflows',()=>$('replay-button').click(),'refresh'],
       ['Create video',()=>{runMode('video');els.input.focus();},'play'],
-      ['Switch to ECHO Quick',()=>runMode('quick'),'light'],['Switch to ECHO Balanced',()=>runMode('balanced'),'brain'],
+      ['Switch to ECHO Quick',()=>runMode('quick'),'light'],['Switch to ECHO Balanced',()=>runMode('balanced'),'brain'],['Switch to ECHO Advanced',()=>runMode('advanced'),'brain'],['Switch to ECHO Developer',()=>runMode('developer'),'code'],
       ...(activeChat()?[['Search current conversation',()=>chatSearch.open(),'search']]:[]),
       ['Toggle sidebar',()=>{if(els.sidebar.inert)openSidebar();else closeSidebar(true);},'panel-open'],
       ['Toggle wide reading',()=>{wideReading=!wideReading;applyReading();persist();},'message'],
@@ -477,6 +479,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.send.hidden = generating;
     els.stop.hidden = !generating;
     els.model.disabled = generating;
+    $('reasoning-effort').disabled=generating;
     $('model-trigger').disabled=generating;
     $('attachment-menu-trigger').disabled=generating;
     if(generating){closeModelPicker();closeAttachmentMenu();}
@@ -486,6 +489,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function syncModelPicker(){
     $('model-picker').dataset.mode=model;
     $('model-trigger-label').textContent=MODE_LABEL[model];
+    $('reasoning-control').hidden=model!=='advanced';
+    $('reasoning-effort').value=reasoningEffort;
+    els.input.maxLength=['advanced','developer'].includes(model)?12000:6500;
     els.input.placeholder=model==='video'?'Describe the video you want to create…':'Ask ECHO anything...';
     $('model-trigger').setAttribute('aria-label','Choose AI model: '+MODE_LABEL[model]);
     $('model-options').querySelectorAll('[data-model]').forEach(o=>o.setAttribute('aria-selected',String(o.dataset.model===model)));
@@ -551,12 +557,18 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     activeId=chat.id;
     return chat;
   }
-  function parseSseEvent(raw, onChunk) {
+  function parseSseEvent(raw, onChunk, onActivity=()=>{}) {
     const lines = raw.split('\n');
     const data = lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n').trim();
     if (!data || data === '[DONE]') return;
     try {
       const item = JSON.parse(data);
+      onActivity();
+      if(item.type==='response.failed'||item.type==='error')throw classifyChatFailure(Number(item.response?.error?.status||item.status||0),item.response?.error?.message||item.message||'AI response failed.');
+      if(item.type==='response.incomplete')throw new ChatFailure('The model reached its response limit.',false,'length');
+      // Responses API reasoning events are deliberately never shown or stored.
+      if(item.type==='response.output_text.delta'){if(typeof item.delta==='string')onChunk(item.delta);return;}
+      if(item.type?.startsWith('response.'))return;
       if (item.error) {
         const detail = typeof item.error === 'string' ? item.error : (item.error.message || '');
         throw classifyChatFailure(Number(item.error?.status || 0), detail);
@@ -566,7 +578,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if (delta) onChunk(String(delta));
     } catch (e) { if (e instanceof SyntaxError) return; throw e; }
   }
-  async function readStream(response, onChunk) {
+  async function readStream(response, onChunk, onActivity=()=>{}) {
     const reader = response.body?.getReader();
     if (!reader) throw new Error('Streaming was interrupted.');
     const decoder = new TextDecoder();
@@ -574,15 +586,16 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     while (true) {
       const {value, done} = await reader.read();
       if (done) break;
+      onActivity();
       buffer = (buffer + decoder.decode(value, {stream:true})).replace(/\r\n/g,'\n');
       let boundary;
       while ((boundary = buffer.indexOf('\n\n')) !== -1) {
         const part = buffer.slice(0,boundary);buffer = buffer.slice(boundary+2);
-        parseSseEvent(part,onChunk);
+        parseSseEvent(part,onChunk,onActivity);
       }
     }
     buffer += decoder.decode();
-    if (buffer.trim()) parseSseEvent(buffer,onChunk);
+    if (buffer.trim()) parseSseEvent(buffer,onChunk,onActivity);
   }
   function updateStreamingMessage(chat, target) {
     if (activeId !== chat.id) return;
@@ -648,7 +661,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     target.progress=message;
     if (activeId === chat.id) renderMessages();
   }
-  async function performChatAttempt(chat,target,requestMessages,attemptMode,preference,signal,timeoutMs,packet) {
+  async function performChatAttempt(chat,target,requestMessages,attemptMode,preference,signal,timeoutMs,packet,effort='medium') {
+    const advancedMode=['advanced','developer'].includes(attemptMode);
     const attemptController = new AbortController();
     let timedOut=false;
     const onAbort=()=>attemptController.abort();
@@ -656,18 +670,18 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (signal.aborted) onAbort();
     let idleTimer;
     const timer=setTimeout(()=>{timedOut=true;attemptController.abort();},timeoutMs);
-    const resetIdle=()=>{clearTimeout(idleTimer);idleTimer=setTimeout(()=>{timedOut=true;attemptController.abort();},25000);};
+    const resetIdle=()=>{clearTimeout(idleTimer);idleTimer=setTimeout(()=>{timedOut=true;attemptController.abort();},advancedMode?75000:25000);};
     try {
-      const endpoint = useCloudflare ? apiUrl('/api/chat') : OVH_API;
+      const endpoint = useCloudflare ? apiUrl(advancedMode?'/api/advanced-chat':'/api/chat') : OVH_API;
       const cloudMessages=[];
       let contextChars=0;
-      for(let i=requestMessages.length-1;i>=0&&cloudMessages.length<8;i--){
-        const m=requestMessages[i];
-        if(contextChars+m.content.length>12000) break;
+      for(let i=requestMessages.length-1;i>=0&&cloudMessages.length<(advancedMode?14:8);i--){
+        const source=requestMessages[i],m={role:source.role,content:source.content.slice(0,advancedMode?(source.role==='user'?12000:24000):6500)};
+        if(contextChars+m.content.length>(advancedMode?36000:12000)) break;
         cloudMessages.unshift(m); contextChars+=m.content.length;
       }
       while(cloudMessages.length&&cloudMessages[0].role!=='user')cloudMessages.shift();
-      const payload = useCloudflare ? {messages:cloudMessages,mode:attemptMode,instructions:preference,...(packet?.image?{image:packet.image}:{})} : {
+      const payload = useCloudflare ? {messages:cloudMessages,mode:attemptMode,instructions:preference,...(attemptMode==='advanced'?{reasoningEffort:effort}:{}),...(packet?.image?{image:packet.image}:{})} : {
         model:OVH_MODELS[attemptMode]||OVH_MODELS.quick,
         messages:[
           {role:'system',content:AI_SYSTEM+'\nCurrent selected ECHO mode: '+(attemptMode==='quick'?'Quick (gpt-oss-20b)':'Balanced (Meta-Llama-3_3-70B-Instruct)')+(preference?'\nStyle preference: '+preference:'')},
@@ -682,6 +696,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if(!response.ok){
         const data=await response.json().catch(()=>({}));
         const detail=typeof data.error==='string'?data.error:data.error?.message;
+        if(advancedMode&&response.status===404)throw new ChatFailure('ECHO Advanced and Developer require the updated Cloudflare Worker. Please ask the site owner to deploy it.');
         const failure=classifyChatFailure(response.status,detail);
         // Respect an explicit Retry-After response even if it is a server error.
         if(response.headers.get('retry-after'))failure.retryable=false;
@@ -695,7 +710,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
           target.actualMode=attemptMode;
           target.content+=chunk;
           updateStreamingMessage(chat,target);
-        });
+        },resetIdle);
       }else{
         const data=await response.json();
         if(signal.aborted||attemptController.signal.aborted)throw new ChatFailure('Response stopped.');
@@ -729,19 +744,21 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const requestedMode=packet?.image?'balanced':model==='video'?'balanced':model;
     const preference=instructions;
     const allowFallback=useCloudflare&&autoFallback&&!packet?.image;
-    const deadline=Date.now()+TOTAL_RESPONSE_MS;
-    const target={role:'assistant',content:'',status:'loading',requestedMode,sources:packet?.sources||[],...(packet?.image?{progress:'Analyzing selected image with ECHO Balanced…'}:{})};
+    const extended=['advanced','developer'].includes(requestedMode),effort=extended&&requestedMode==='advanced'?reasoningEffort:'medium';
+    const deadline=Date.now()+(extended?300000:TOTAL_RESPONSE_MS);
+    const target={role:'assistant',content:'',status:'loading',requestedMode,sources:packet?.sources||[],...(packet?.image?{progress:'Analyzing selected image with ECHO Balanced…'}:extended?{progress:requestedMode==='advanced'?'Reasoning · '+effort+' effort…':'Preparing a technical response…'}:{})};
     const requestMessages=chat.messages.filter(m=>m.role==='user'||(m.role==='assistant'&&m.status==='done'))
-      .slice(-14).map(m=>({role:m.role,content:m.content.slice(0,6500)}));
+      .slice(-14).map(m=>({role:m.role,content:m.content.slice(0,extended?(m.role==='user'?12000:24000):6500)}));
     if(packet&&requestMessages.length)requestMessages.at(-1).content=packet.prompt;
     chat.messages.push(target);
     renderAll(true);
     try{
       if(useCloudflare&&!isValidApi)throw new ChatFailure('The website owner must configure the AI backend.');
+      if(extended&&!useCloudflare)throw new ChatFailure('The new models require ECHO’s Cloudflare backend.');
       if(packet?.image&&!useCloudflare)throw new ChatFailure('Image vision requires the Cloudflare backend.');
       // Three bounded attempts, plus one delayed attempt only after repeated transport errors.
       const attempts=[requestedMode,requestedMode];
-      if(allowFallback)attempts.push(requestedMode==='quick'?'balanced':'quick');
+      if(allowFallback)attempts.push(extended?(requestedMode==='advanced'?'developer':'advanced'):requestedMode==='quick'?'balanced':'quick');
       let networkOnly=true;
       for(let i=0;i<attempts.length;i++){
         if(signal.aborted)throw new ChatFailure('Response stopped.');
@@ -753,11 +770,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         await waitForConnection(chat,target,signal,deadline);
         const remaining=deadline-Date.now();
         if(remaining<1000)throw new ChatFailure('The connection is taking longer than expected.',false,'network');
-        const attemptMode=attempts[i],timeout=Math.min(attemptMode==='quick'?35000:55000,remaining);
+        const attemptMode=attempts[i],timeout=Math.min(attemptMode==='advanced'?125000:attemptMode==='developer'?110000:attemptMode==='quick'?35000:55000,remaining);
         setPresence('connecting','Connecting…','Contacting '+MODE_LABEL[attemptMode]+'.');
         if(i>0)setRecoveryProgress(chat,target,'Connecting to '+MODE_LABEL[attemptMode]+'…');
         try{
-          await performChatAttempt(chat,target,requestMessages,attemptMode,preference,signal,timeout,packet);
+          await performChatAttempt(chat,target,requestMessages,attemptMode,preference,signal,timeout,packet,effort);
           target.status='done';target.progress='';
           setPresence('ready',useCloudflare?'Cloud AI · Free':'Free AI · limited','AI response received. Shared daily limits still apply.');
           break;
@@ -765,7 +782,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
           networkOnly=networkOnly&&e.kind==='network';
           if(signal.aborted||target.content.length||!e.retryable)throw e;
           if(i===attempts.length-1){
-            if(allowFallback&&networkOnly&&attempts.length===3&&deadline-Date.now()>18000)attempts.push(requestedMode);
+            if(!extended&&allowFallback&&networkOnly&&attempts.length===3&&deadline-Date.now()>18000)attempts.push(requestedMode);
             else throw e;
           }
         }
@@ -859,6 +876,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const value = els.input.value.trim() || (workspace.hasFiles()?'Explain the selected material.':'');
     if(model==='video'){try{video.options(value);}catch(e){showToast(e.message);return;}if(!window.VideoEncoder||!window.VideoFrame){showToast('Video rendering requires a compatible browser with WebCodecs.');return;}if(value.length>1800){showToast('Video briefs are limited to 1,800 characters.');return;}}
     if (!value) return;
+    if(value.length>(['advanced','developer'].includes(model)?12000:6500)){showToast('This prompt exceeds the selected model’s message limit.');return;}
     let packet;try{packet=workspace.packet(value);}catch(e){showToast(e.message);return;}
     if(packet && value.length>1400){showToast('File questions are limited to 1,400 characters.');return;}
     const chat = makeChatIfNeeded(value,packet?.names||[]);
@@ -942,6 +960,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {e.preventDefault();send();}
     });
     els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){model=els.model.value;syncModelPicker();updateSend();persist();}});
+    $('reasoning-effort').addEventListener('change',()=>{const value=$('reasoning-effort').value;if(['low','medium','high'].includes(value)){reasoningEffort=value;persist();}});
     bindModelPicker();
     window.addEventListener('online',()=>{if(!generating)void checkHealth();});
     window.addEventListener('offline',()=>setPresence('offline','Offline','Your browser is offline.'));

@@ -7,7 +7,7 @@ async function setup(page,handler,titleHandler=null){
   if(url.hostname==='127.0.0.1')return route.continue();
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,vision:false},headers});
-  if(url.pathname==='/api/chat'){
+  if(url.pathname==='/api/chat'||url.pathname==='/api/advanced-chat'){
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
    const payload=route.request().postDataJSON();
    if(payload?.instructions?.startsWith('ECHO_TITLE_TASK_V1:'))return titleHandler?titleHandler(route,headers):route.fulfill({status:429,json:{error:'Title unavailable in this mock'},headers});
@@ -341,4 +341,22 @@ test('motion film renders continuous movement and a connected shot transition',a
    return {unique:new Set(frames).size,kinds:shots.map(s=>s.kind),duration:shots.at(-1).end};
  });
  expect(result.unique).toBe(5);expect(result.kinds).toEqual(['conversation','documents','frames']);expect(result.duration).toBe(10);
+});
+
+test('advanced model effort persists and developer uses its own endpoint',async({page})=>{
+ const requests=[];const errors=await setup(page,async(route,headers)=>{
+   const data=route.request().postDataJSON();requests.push({path:new URL(route.request().url()).pathname,data});
+   const body=data.mode==='advanced'?'data: {"type":"response.reasoning_text.delta","delta":"private reasoning"}\n\ndata: {"type":"response.output_text.delta","delta":"Advanced answer"}\n\ndata: {"type":"response.completed"}\n\n':'data: {"choices":[{"delta":{"reasoning_content":"private reasoning"}}]}\n\ndata: {"choices":[{"delta":{"content":"Developer answer"}}]}\n\ndata: [DONE]\n\n';
+   return route.fulfill({headers,contentType:'text/event-stream',body});
+ });
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Advanced/}).click();
+ await expect(page.locator('#reasoning-control')).toBeVisible();await page.locator('#reasoning-effort').selectOption('high');
+ await page.locator('#message-input').fill('Explain an engineering concept');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Advanced answer');
+ expect(requests[0].path).toBe('/api/advanced-chat');expect(requests[0].data.reasoningEffort).toBe('high');
+ await expect(page.locator('#model-trigger')).toBeEnabled();await page.reload();await expect(page.locator('#reasoning-effort')).toHaveValue('high');
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Developer/}).click();
+ await expect(page.locator('#reasoning-control')).toBeHidden();
+ await page.locator('#message-input').fill('Explain a C++ class');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Developer answer');expect(requests.at(-1).data.mode).toBe('developer');expect(requests.at(-1).path).toBe('/api/advanced-chat');expect(errors).toEqual([]);
 });

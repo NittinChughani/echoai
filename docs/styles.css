@@ -310,3 +310,14 @@
 
 /* Waveforms are interactive buttons, with unchanged brand sizing. */
 button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background:transparent;border:0;padding:0;color:var(--text);text-align:left;font:inherit;cursor:pointer}button.hero-orbit.logo-interaction{border:0;padding:0;background:transparent;color:inherit;cursor:pointer}button.logo-interaction:focus-visible{outline:2px solid var(--accent);outline-offset:5px;border-radius:9px}
+
+/* Advanced-model selection, with compact controls in both themes. */
+.model-trigger-art .advanced-symbol,.model-trigger-art .developer-symbol{display:none}
+.model-select-wrap[data-mode=advanced] .advanced-symbol,.model-select-wrap[data-mode=developer] .developer-symbol{display:block}
+.model-select-wrap:is([data-mode=advanced],[data-mode=developer]) .model-trigger-art :is(.balanced-symbol,.quick-symbol,.video-symbol){display:none}
+.model-popover-section{padding:10px 10px 4px;border-top:1px solid var(--stroke);color:var(--muted);font-size:10px;letter-spacing:1px;font-weight:700}
+.reasoning-control{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);white-space:nowrap}
+.reasoning-control select{background:var(--panel2);border:1px solid var(--stroke2);border-radius:8px;padding:5px;color:var(--text);font:inherit;font-size:11px;cursor:pointer}
+.reasoning-control select:focus-visible{outline:2px solid var(--accent)}
+.reasoning-control[hidden]{display:none!important}
+@media(max-width:650px){.reasoning-control>span{display:none}.composer-left{gap:4px}.reasoning-control select{padding:4px 2px;font-size:10px}.model-select-wrap[data-mode=advanced] .model-trigger{font-size:10px}}

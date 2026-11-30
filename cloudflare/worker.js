@@ -11,7 +11,9 @@ const MAX_CONTEXT_CHARS = 12_000;
 const MAX_CONTEXT_MESSAGES = 8;
 const MODELS = Object.freeze({
   quick: '@cf/meta/llama-3.1-8b-instruct-fast',
-  balanced: '@cf/google/gemma-4-26b-a4b-it'
+  balanced: '@cf/google/gemma-4-26b-a4b-it',
+  advanced: '@cf/openai/gpt-oss-120b',
+  developer: '@cf/qwen/qwen3.8-27b'
 });
 const SYSTEM = `You are ECHO, a friendly, capable AI assistant on a free public chatbot website.
 IDENTITY AND CREATOR — factual information about this ECHO website:
@@ -26,9 +28,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Yo
 ECHO MODEL MODES (if this Cloudflare Worker is configured):
 - ECHO Quick selects Cloudflare Workers AI's @cf/meta/llama-3.1-8b-instruct-fast, intended for quick everyday assistance.
 - ECHO Balanced selects Cloudflare Workers AI's @cf/google/gemma-4-26b-a4b-it, intended for more in-depth answers; actual results and response times vary.
-- Quick and Balanced are names of ECHO's selectable modes, not AI models created or trained by Nittin Chughani. The third-party provider hosts inference. Switching modes changes the model for the next answer.
+- ECHO Advanced selects @cf/openai/gpt-oss-120b for advanced reasoning. ECHO Developer selects @cf/qwen/qwen3.8-27b for coding and technical tasks.
+- The four chat modes are names of ECHO's selectable modes, not AI models created or trained by Nittin Chughani. The third-party provider hosts inference. Switching modes changes the model for the next answer.
 - If asked about the currently selected mode, use the current mode provided in this system message. Do not claim to use OVHcloud model identifiers while this Cloudflare backend is active.
-Follow appropriate safety practices.`;
+Follow appropriate safety practices. Give helpful age-appropriate answers; do not facilitate dangerous activities, explicit sexual content, self-harm, or harm to others. Provide concise explanations and useful final answers, not private internal reasoning.`;
 
 const VIDEO_SCHEMA = {
   type:'object',required:['title','scenes','refusal'],additionalProperties:false,
@@ -74,21 +77,21 @@ function json(value, status, origin) {
 function err(message, status, origin) {
   return json({ error: message }, status, origin);
 }
-function validateMessages(messages) {
+function validateMessages(messages,extended=false) {
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > 14) return null;
   for (const m of messages) {
     if (!m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string' ||
-        !m.content.trim() || m.content.length > 6500) return null;
+        !m.content.trim() || m.content.length > (extended?(m.role==='user'?12000:24000):6500)) return null;
   }
   if (messages.at(-1).role !== 'user') return null;
   // Preserve complete recent messages; never truncate the latest user question.
   // Discard old context rather than paying to send the entire saved conversation.
   const result = [];
   let total = 0;
-  for (let i = messages.length - 1; i >= 0 && result.length < MAX_CONTEXT_MESSAGES; i--) {
+  for (let i = messages.length - 1; i >= 0 && result.length < (extended?14:MAX_CONTEXT_MESSAGES); i--) {
     const m = messages[i];
     const content = m.content.trim();
-    if (total + content.length > MAX_CONTEXT_CHARS) break;
+    if (total + content.length > (extended?36000:MAX_CONTEXT_CHARS)) break;
     total += content.length;
     result.unshift({ role: m.role, content });
   }
@@ -109,13 +112,14 @@ export default {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
     if (request.method === 'OPTIONS') {
-      if (pathname !== '/api/chat' && pathname !== '/api/health') return err('Not found.', 404, origin);
+      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health') return err('Not found.', 404, origin);
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
-      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function', models:MODELS, visitorsNeedLogin:false, vision:true, videoComposition:true }, 200, origin);
+      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function', models:MODELS, visitorsNeedLogin:false, vision:true, videoComposition:true, advancedModels:true }, 200, origin);
     }
-    if (pathname !== '/api/chat') return err('Not found.', 404, origin);
+    const extended=pathname==='/api/advanced-chat';
+    if (pathname !== '/api/chat' && !extended) return err('Not found.', 404, origin);
     if (request.method !== 'POST') return err('Only POST is supported.', 405, origin);
     if (!request.headers.get('content-type')?.toLowerCase().includes('application/json')) {
       return err('Expected JSON.', 415, origin);
@@ -144,7 +148,9 @@ export default {
     } catch {
       return err('Invalid chat request.', 400, origin);
     }
-    const messages = validateMessages(data?.messages);
+    if(extended&&(!['advanced','developer'].includes(data?.mode)||data.image!==undefined||data.task!==undefined))return err('Invalid advanced chat request. Select a text model and remove images.',400,origin);
+    if(!extended&&['advanced','developer'].includes(data?.mode))return err('Use the advanced chat endpoint.',400,origin);
+    const messages = validateMessages(data?.messages,extended);
     if (!messages) return err('Please enter a valid message.', 400, origin);
     const videoTask=data?.task==='video-composition';
     const videoOpts=videoTask?videoSettings(data.videoOptions):null;
@@ -152,6 +158,7 @@ export default {
     const image = data?.image;
     if(image !== undefined && (typeof image !== 'string' || image.length > MAX_IMAGE_CHARS || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image))) return err('Invalid or oversized image. Select a smaller JPEG region.',400,origin);
     const mode = image ? 'balanced' : (Object.hasOwn(MODELS, data?.mode) ? data.mode : 'quick');
+    const effort=['low','medium','high'].includes(data?.reasoningEffort)?data.reasoningEffort:'medium';
     const preference = typeof data?.instructions === 'string' ? data.instructions.trim().slice(0, 1200) : '';
     if (!env.AI || typeof env.AI.run !== 'function') {
       return err('ECHO AI is not configured yet.', 503, origin);
@@ -176,14 +183,15 @@ export default {
         if(!plan)return err('The AI returned an invalid composition. Please retry.',502,origin);
         return json({videoPlan:true,response:plan},200,origin);
       }
-      const output = await env.AI.run(MODELS[mode], {
-        messages: [
-          { role: 'system', content: SYSTEM + '\nCurrent selected ECHO mode: ' + (mode === 'quick' ? 'Quick (@cf/meta/llama-3.1-8b-instruct-fast)' : 'Balanced (@cf/google/gemma-4-26b-a4b-it)') + (preference ? '\nStyle preference: ' + preference : '') },
-          ...messages.map((m,i)=>image&&i===messages.length-1?{role:'user',content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:image}}]}:m)
-        ],
-        stream: true,
-        max_tokens: mode === 'quick' ? 512 : 900
-      });
+      const labels={quick:'Quick',balanced:'Balanced',advanced:'Advanced',developer:'Developer'};
+      const system=SYSTEM+'\nCurrent selected ECHO mode: '+labels[mode]+' ('+MODELS[mode]+')'+(mode==='developer'?'\nPrefer correct, complete, maintainable code. Explain assumptions, do not claim to execute or test code.':'')+(preference?'\nStyle preference: '+preference:'');
+      const chatMessages=[{role:'system',content:system},...messages.map((m,i)=>image&&i===messages.length-1?{role:'user',content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:image}}]}:m)];
+      // GPT-OSS binding supports the Responses API. The final answer is separate from reasoning.
+      // Qwen uses standard chat completions; bound completion budgets protect shared free usage.
+      const params=mode==='advanced'?{input:chatMessages,reasoning:{effort},max_output_tokens:effort==='high'?6144:effort==='low'?3072:4096,stream:true,store:false}
+        :mode==='developer'?{messages:chatMessages,stream:true,max_completion_tokens:4096,reasoning_effort:'low',store:false}
+        :{messages:chatMessages,stream:true,max_tokens:mode==='quick'?512:900};
+      const output=await env.AI.run(MODELS[mode],params);
       if (output instanceof ReadableStream) {
         return new Response(output, {
           headers: {
@@ -194,7 +202,8 @@ export default {
           }
         });
       }
-      const answer = typeof output?.response === 'string' ? output.response : output?.choices?.[0]?.message?.content || '';
+      const finalText=Array.isArray(output?.output)?output.output.filter(x=>x.type==='message'&&x.role==='assistant').flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==='output_text'&&typeof x.text==='string').map(x=>x.text).join(''):'';
+      const answer = typeof output?.output_text==='string'?output.output_text:finalText|| (typeof output?.response === 'string' ? output.response : output?.choices?.[0]?.message?.content || '');
       if (!answer.trim()) return err('The AI returned an empty answer. Please try again.', 502, origin);
       return json({ response: answer }, 200, origin);
     } catch (e) {

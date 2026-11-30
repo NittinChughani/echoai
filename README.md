@@ -29,7 +29,7 @@
 
 ## Built for the conversation, not the setup
 
-**ECHO AI** is a free, browser-based chatbot designed around a simple idea: useful AI should be easy to access. Open the site, choose **ECHO Quick** or **ECHO Balanced**, ask a question, brainstorm an idea, or work through a problem — no login required.
+**ECHO AI** is a free, browser-based chatbot designed around a simple idea: useful AI should be easy to access. Open the site, choose **ECHO Quick**, **ECHO Balanced**, **ECHO Advanced** or **ECHO Developer**, ask a question, brainstorm an idea, or work through a problem — no login required.
 
 It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on GitHub Pages. Visitors don't need an account or a local installation.
 
@@ -41,7 +41,7 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 | **Dark / Light mode** — switch instantly from the top bar | **Chat search** — locate earlier conversations |
 | **Responsive layout** — use it on desktop or mobile | **Copy & regenerate** — make responses easier to reuse |
 | **Streaming replies** — watch responses arrive as they are generated | **Custom instructions** — personalize response style |
-| **Two AI modes** — ECHO Quick and ECHO Balanced | **Markdown export** — take a conversation with you |
+| **Four AI modes** — Quick, Balanced, Advanced and Developer | **Markdown export** — take a conversation with you |
 | **Smart recovery** — automatic retry for temporary connection failures | **Optional model fallback** — clearly labeled responses and manual retry |
 
 ### ECHO Studio
@@ -90,6 +90,10 @@ Files and source snapshots remain in memory for the current page session; chat a
 | :--- | :--- | :--- |
 | **ECHO Quick** | Everyday questions, short explanations and drafts | `@cf/meta/llama-3.1-8b-instruct-fast` |
 | **ECHO Balanced** | Longer answers, coding questions and more involved tasks | `@cf/google/gemma-4-26b-a4b-it` |
+| **ECHO Advanced** | Complex reasoning, mathematics and engineering | `@cf/openai/gpt-oss-120b` |
+| **ECHO Developer** | Coding, debugging and technical analysis | `@cf/qwen/qwen3.8-27b` |
+
+Advanced uses the Responses API with low/medium/high reasoning effort (medium default). Developer uses chat completions with low reasoning effort and a 4,096-token completion budget. Advanced budgets are 3,072/4,096/6,144 tokens including reasoning. Both accept text prompts up to 12,000 characters and up to 36,000 characters of recent context (14 messages); these are ECHO limits, not the native model context sizes. Images still use Balanced. The `/api/advanced-chat` route requires the updated Worker; older deployments return an explicit upgrade message, not a mislabeled Quick response. Reasoning traces are not displayed or saved. Automatic recovery respects quota and permission errors and labels any alternate model. The four modes share the existing daily allowance; no paid plan or new key is enabled. Live model availability and inference require owner deployment and verification.
 
 These are the **website's mode names**, not proprietary models developed by the creator. The active integration uses Cloudflare Workers AI. Availability, response quality and speed depend on the hosted models.
 
@@ -116,7 +120,7 @@ The production configuration uses **Cloudflare Workers AI**. The website uses pr
 | :--- | :--- |
 | Interface | HTML5, CSS3, vanilla JavaScript |
 | Site hosting | GitHub Pages |
-| AI inference | Cloudflare Workers AI (ECHO Quick and ECHO Balanced) |
+| AI inference | Cloudflare Workers AI (Quick, Balanced, Advanced and Developer) |
 | Backend | Cloudflare Worker |
 | Chat storage | Browser `localStorage` |
 
