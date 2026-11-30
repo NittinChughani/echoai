@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c0b12">
+  <meta name="theme-color" content="#101614">
   <meta name="description" content="ECHO AI is a free, no-signup chatbot with Quick and Balanced AI modes, Dark and Light modes, local chat history, search and custom instructions.">
   <title>ECHO — Ideas start here</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=studio-2">
-  <link rel="stylesheet" href="./motion.css?v=studio-2">
+  <link rel="stylesheet" href="./styles.css?v=studio-jade-1">
+  <link rel="stylesheet" href="./motion.css?v=studio-jade-1">
   <script src="./config.js"></script>
-  <script defer src="./motion.js?v=studio-2"></script>
+  <script defer src="./motion.js?v=studio-jade-1"></script>
   <script defer src="./file-engine.js?v=2"></script>
   <script defer src="./file-workspace.js?v=motion-1"></script>
-  <script defer src="./app.js?v=studio-3"></script>
+  <script defer src="./app.js?v=studio-jade-1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -39,7 +39,7 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.4 9.3A8 8 0 0 1 19 7l1 5M4 12l1 5a8 8 0 0 0 13.6-2.3"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-panel-close" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/></symbol><symbol id="i-panel-open" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m4-11 3 3-3 3"/></symbol><symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4Z"/></symbol><symbol id="i-branch" viewBox="0 0 24 24"><path d="M7 6v12m0-6h5a5 5 0 0 0 5-5"/><circle cx="7" cy="4" r="2"/><circle cx="7" cy="20" r="2"/><circle cx="17" cy="5" r="2"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="m8 3 8 0-1 7 4 4v2H5v-2l4-4-1-7Zm4 13v6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 20 6v5.5c0 5-3.4 8.3-8 10.5-4.6-2.2-8-5.5-8-10.5V6l8-4Z"/><path d="m8.7 12 2.2 2.2 4.4-4.4"/></symbol>
@@ -52,25 +52,22 @@
     <aside class="sidebar" id="sidebar" aria-label="Conversation navigation">
       <div class="brand-row">
         <a class="brand" href="./" aria-label="ECHO home">
-          <span class="logo-mark"><span class="logo-core"></span></span>
+          <span class="brand-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span>
           <span class="brand-word">echo<span class="brand-dot">.</span></span>
           <span class="brand-ai">AI</span>
         </a>
-        <button class="icon-btn mobile-close" id="close-sidebar" aria-label="Close sidebar"><svg><use href="#i-x"/></svg></button>
+        <button class="icon-btn mobile-close" id="close-sidebar" aria-label="Close sidebar" title="Collapse sidebar"><svg><use href="#i-panel-close"/></svg></button>
       </div>
-      <button class="new-chat" id="new-chat"><svg><use href="#i-plus"/></svg><span>New conversation</span><kbd>⌘ K</kbd></button>
+      <button class="new-chat" id="new-chat"><svg><use href="#i-plus"/></svg><span>New conversation</span><kbd>＋</kbd></button>
       <div class="side-divider"></div>
       <div class="side-label">YOUR WORKSPACE</div>
-      <div class="side-current"><span class="side-current-icon"><svg><use href="#i-message"/></svg></span><span>AI Chat</span><span class="side-current-dot"></span></div>
+      <button class="studio-nav" id="temporary-chat" type="button"><svg><use href="#i-shield"/></svg><span>Temporary chat</span></button>
+      <button class="studio-nav" id="open-highlights" type="button"><svg><use href="#i-bookmark"/></svg><span>Highlights</span></button>
+      <button class="studio-nav" id="open-palette" type="button"><svg><use href="#i-search"/></svg><span>Command palette</span><kbd>Ctrl K</kbd></button>
       <div class="sidebar-section-head"><span>RECENT CHATS</span><span id="chat-count">0</span></div>
       <label class="search-box"><svg><use href="#i-search"/></svg><input id="search-chats" type="search" placeholder="Search conversations" autocomplete="off" aria-label="Search conversations"></label>
       <nav class="chat-history" id="chat-history" aria-label="Saved conversations"></nav>
       <div class="side-bottom">
-        <div class="privacy-card">
-          <span class="privacy-symbol"><svg><use href="#i-shield"/></svg></span>
-          <strong>Your space, your ideas.</strong>
-          <p>No sign up. Chats stay in this browser unless you delete them.</p>
-        </div>
         <button class="sidebar-action" id="open-settings"><svg><use href="#i-settings"/></svg><span>Preferences</span><svg class="small-chevron"><use href="#i-chevron-down"/></svg></button>
         <div class="side-footnote"><span class="tiny-online"></span> Free to use <span class="foot-separator">·</span> Made for everyone</div>
       </div>
@@ -79,27 +76,27 @@
     <main class="main-panel">
       <header class="topbar">
         <div class="topbar-leading">
-          <button class="icon-btn hamburger" id="open-sidebar" aria-label="Open sidebar"><svg><use href="#i-menu"/></svg></button>
+          <button class="icon-btn hamburger" id="open-sidebar" aria-label="Open sidebar" title="Expand sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#i-panel-open"/></svg></button>
           <span class="topbar-crumb">Workspace</span><svg class="crumb-arrow"><use href="#i-chev"/></svg><span class="topbar-page" id="current-title">New conversation</span>
         </div>
         <div class="topbar-actions">
-          <div class="presence-pill" data-state="checking" role="status" title="Checking connection"><span class="presence-light" aria-hidden="true"></span><span id="presence-label">Connecting…</span></div>
+          <button type="button" class="presence-pill" id="service-status" data-state="checking" title="View service status"><span class="presence-light" aria-hidden="true"></span><span id="presence-label" role="status">Connecting…</span></button>
           <button type="button" class="appearance-switch" id="theme-toggle" role="switch" aria-checked="true" title="Switch between Dark and Light mode" aria-label="Dark mode"><svg class="appearance-sun" aria-hidden="true"><use href="#i-sun"/></svg><span class="appearance-thumb" aria-hidden="true"></span><svg class="appearance-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
-          <span class="guest-pill"><span class="guest-avatar">G</span><span>Guest</span><span class="guest-check">✓</span></span>
+          <button class="icon-btn" id="top-palette" title="Command palette (Ctrl or Cmd + K)" aria-label="Open command palette"><svg><use href="#i-search"/></svg></button>
         </div>
       </header>
 
-      <div class="workspace">
+      <div class="workspace"><div id="temporary-notice" class="temporary-notice" hidden><svg><use href="#i-shield"/></svg><span>Temporary chat · Not saved to this browser. Prompts still go to the AI provider.</span><button type="button" id="exit-temporary" class="file-small-btn">Exit</button></div>
         <section class="welcome" id="welcome" aria-labelledby="hero-title">
-          <div class="hero-orbit" aria-hidden="true"><div class="orbit outer"></div><div class="orbit inner"></div><div class="orbit-center"><span></span></div><div class="orbit-satellite"></div></div>
-          <div class="hero-eyebrow"><svg><use href="#i-sparkles"/></svg> YOUR SPACE FOR THE NEXT BIG IDEA</div>
-          <h1 id="hero-title">Think freely.<br><span>Explore endlessly.</span></h1>
-          <p class="hero-description">A little curiosity can take you anywhere.<br>Ask a question, untangle an idea, make something great.</p>
+          <div class="hero-orbit" aria-hidden="true"><span class="hero-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span></div>
+          <div class="hero-eyebrow">ECHO STUDIO</div>
+          <h1 id="hero-title">Ideas start here<span>.</span></h1>
+          <p class="hero-description">Ask, explore, and work with your files. Your own space to think.</p>
           <div class="suggestions" id="suggestions">
-            <button class="suggestion" data-prompt="Help me build a beautiful, responsive personal portfolio website. Start with a simple plan."><span class="suggestion-icon purple"><svg><use href="#i-code"/></svg></span><span class="suggestion-content"><strong>Build something</strong><small>Bring your ideas to life</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
-            <button class="suggestion" data-prompt="Explain a difficult concept in a simple, friendly way, and use an example. Start by asking what I want to learn."><span class="suggestion-icon cyan"><svg><use href="#i-brain"/></svg></span><span class="suggestion-content"><strong>Learn anything</strong><small>Make the complex click</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
-            <button class="suggestion" data-prompt="Help me brainstorm five creative project ideas that could make everyday life easier."><span class="suggestion-icon amber"><svg><use href="#i-light"/></svg></span><span class="suggestion-content"><strong>Explore ideas</strong><small>See things a different way</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
-            <button class="suggestion" data-prompt="Help me write something clear, professional, and engaging. Start by asking what I'm writing."><span class="suggestion-icon green"><svg><use href="#i-pen"/></svg></span><span class="suggestion-content"><strong>Write beautifully</strong><small>Find the right words</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
+            <button class="suggestion" data-prompt="Help me build a beautiful, responsive personal portfolio website. Start with a simple plan."><span class="suggestion-icon jade"><svg><use href="#i-code"/></svg></span><span class="suggestion-content"><strong>Build something</strong><small>Bring your ideas to life</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
+            <button class="suggestion" data-prompt="Explain a difficult concept in a simple, friendly way, and use an example. Start by asking what I want to learn."><span class="suggestion-icon jade"><svg><use href="#i-brain"/></svg></span><span class="suggestion-content"><strong>Learn anything</strong><small>Make the complex click</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
+            <button class="suggestion" data-prompt="Help me brainstorm five creative project ideas that could make everyday life easier."><span class="suggestion-icon jade"><svg><use href="#i-light"/></svg></span><span class="suggestion-content"><strong>Explore ideas</strong><small>See things a different way</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
+            <button class="suggestion" data-prompt="Help me write something clear, professional, and engaging. Start by asking what I'm writing."><span class="suggestion-icon jade"><svg><use href="#i-pen"/></svg></span><span class="suggestion-content"><strong>Write beautifully</strong><small>Find the right words</small></span><svg class="suggestion-arrow"><use href="#i-arrow"/></svg></button>
           </div>
         </section>
 
@@ -129,8 +126,12 @@
             <textarea id="message-input" placeholder="Ask ECHO anything..." rows="1" maxlength="6500" spellcheck="true"></textarea>
             <div class="composer-toolbar">
               <div class="composer-left">
-                <button type="button" id="attach-button" class="file-tool-button" title="Attach files (PDF, documents, code, images)" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12 20.5a5 5 0 0 1-7-7L15 3.5a3.5 3.5 0 0 1 5 5L9.5 19a2 2 0 0 1-3-3l9-9"/></svg></button>
-                <button type="button" id="replay-button" class="file-tool-button" title="ECHO Replay workflows" aria-label="Open ECHO Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h10a4 4 0 0 1 0 8H6m3-11L6 7l3 3m6 8 3-3-3-3"/></svg></button>
+                <div id="attachment-menu-wrap" class="attachment-menu-wrap"><button type="button" class="file-tool-button" id="attachment-menu-trigger" aria-label="File tools" aria-expanded="false" aria-controls="attachment-menu"><svg><use href="#i-plus"/></svg></button>
+                <div id="attachment-menu" class="studio-popover attachment-menu" hidden>
+                  <button type="button" id="attach-button" class="studio-menu-item"><svg><use href="#i-plus"/></svg><span>Attach files</span></button>
+                  <button type="button" id="menu-focus" class="studio-menu-item"><svg><use href="#i-search"/></svg><span>Lens &amp; Focus</span></button>
+                  <button type="button" id="replay-button" class="studio-menu-item"><svg><use href="#i-refresh"/></svg><span>Replay workflows</span></button>
+                </div></div>
                 <div class="model-select-wrap" id="model-picker" data-mode="balanced">
  <select id="model-select" hidden aria-hidden="true" tabindex="-1"><option value="balanced">ECHO Balanced</option><option value="quick">ECHO Quick</option></select>
  <button type="button" id="model-trigger" class="model-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-options" aria-label="Choose AI model: ECHO Balanced"><span class="model-trigger-art"><svg class="balanced-symbol" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><svg class="quick-symbol" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg></span><span id="model-trigger-label">ECHO Balanced</span><svg class="model-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
@@ -144,7 +145,7 @@
               <div class="composer-right"><span class="enter-hint">↵ to send</span><button class="send-button" id="send-button" aria-label="Send message" disabled><svg><use href="#i-send"/></svg></button><button class="stop-button" id="stop-button" aria-label="Stop response" hidden><svg><use href="#i-stop"/></svg></button></div>
             </div>
           </div>
-          <div class="below-composer"><span>ECHO can make mistakes. Check important information.</span><span><span class="free-star">✦</span> No signup. No subscription. Just ideas.</span></div>
+          <div class="below-composer"><span>ECHO can make mistakes. Check important information.</span><span>No account required · Local chat history</span></div>
         </div>
       </div>
     </main>
@@ -163,7 +164,7 @@
         </div>
       </details>
       <label class="recovery-setting" for="auto-model-fallback"><span><strong>Automatic model fallback</strong><small>If a temporary connection failure persists, ECHO can try the other model. Your selected mode stays unchanged. Usage limits are respected.</small></span><input type="checkbox" id="auto-model-fallback" checked></label>
-      <label class="setting-label" for="instructions-input">How should ECHO respond?</label>
+      <label class="recovery-setting" for="wide-reading"><span><strong>Wide reading layout</strong><small>Give long answers and code more horizontal space.</small></span><input type="checkbox" id="wide-reading"></label><label class="setting-label" for="instructions-input">How should ECHO respond?</label>
       <textarea id="instructions-input" maxlength="1200" rows="5" placeholder="Example: Explain things step by step and give code examples when useful."></textarea>
       <div class="settings-tip"><svg><use href="#i-shield"/></svg><span>Conversations are stored in this browser. Your prompts are sent to the AI provider to generate answers; avoid sharing sensitive personal information.</span></div>
       <div class="dialog-actions"><button class="secondary-btn" id="export-chat" type="button">Export current chat</button><button class="primary-btn" value="save" id="save-settings">Save preferences</button></div>
@@ -187,6 +188,12 @@
     <div class="replay-form"><label for="replay-name">Workflow name</label><input id="replay-name" maxlength="80" placeholder="Lab report reviewer"><label for="replay-prompt">Reusable instructions</label><textarea id="replay-prompt" maxlength="1400" rows="4" placeholder="Compare the manual and report, check calculations, and list missing requirements."></textarea><button type="button" id="save-replay" class="primary-btn">Save workflow</button></div>
     <div id="replay-list"></div><div class="replay-footer"><button type="button" id="import-replay" class="secondary-btn">Import workflows</button><button type="button" id="export-replay" class="secondary-btn">Export workflows</button><input id="replay-file" type="file" accept=".json,application/json" hidden></div><p class="workspace-muted">Exported workflows contain the instructions you saved. Remove sensitive details before sharing.</p>
   </dialog>
+  <dialog id="chat-actions-dialog" class="file-dialog studio-dialog" aria-labelledby="chat-actions-title"><div class="file-dialog-head"><div><span class="file-kicker">CONVERSATION</span><h2 id="chat-actions-title">Manage conversation</h2></div><form method="dialog"><button class="file-close" aria-label="Close conversation actions">×</button></form></div><div id="chat-actions-list" class="studio-list"></div></dialog>
+  <dialog id="studio-edit-dialog" class="file-dialog studio-dialog" aria-labelledby="studio-edit-title"><form id="studio-edit-form"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="studio-edit-title">Edit</h2><p id="studio-edit-note"></p></div><button class="file-close" type="button" id="studio-edit-close" aria-label="Cancel edit">×</button></div><textarea id="studio-edit-value" rows="4" maxlength="6500" aria-label="Edit text" required></textarea><div class="source-footer"><button type="submit" id="studio-edit-submit" class="primary-btn">Save</button></div></form></dialog>
+  <dialog id="delete-dialog" class="file-dialog studio-dialog" aria-labelledby="delete-title"><div class="file-dialog-head"><div><span class="file-kicker">CONVERSATION</span><h2 id="delete-title">Delete conversation?</h2><p id="delete-note"></p></div></div><form method="dialog" class="source-footer"><button class="secondary-btn" value="cancel">Cancel</button><button class="danger-btn" id="confirm-delete" value="delete">Delete</button></form></dialog>
+  <dialog id="highlights-dialog" class="file-dialog studio-dialog" aria-labelledby="highlights-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO HIGHLIGHTS</span><h2 id="highlights-title">Saved responses</h2><p>Bookmarks are stored in this browser.</p></div><form method="dialog"><button class="file-close" aria-label="Close highlights">×</button></form></div><div id="highlights-list" class="studio-list"></div></dialog>
+  <dialog id="palette-dialog" class="file-dialog studio-dialog palette-dialog" aria-labelledby="palette-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="palette-title">Command palette</h2></div><form method="dialog"><button class="file-close" aria-label="Close command palette">×</button></form></div><input id="palette-search" type="search" placeholder="Find a chat or command…" aria-label="Search commands" autocomplete="off"><div id="palette-results" class="studio-list"></div></dialog>
+  <dialog id="status-dialog" class="file-dialog studio-dialog" aria-labelledby="status-title"><div class="file-dialog-head"><div><span class="file-kicker">SERVICE STATUS</span><h2 id="status-title">Connection</h2><p id="status-description"></p></div><form method="dialog"><button class="file-close" aria-label="Close service status">×</button></form></div><div class="status-information"><strong id="status-current"></strong><p>A reachable gateway does not guarantee model availability. ECHO uses a shared free AI allowance; temporary failures and provider limits are possible.</p><p>Recovery retries are bounded, your question stays in the conversation, and partial answers are preserved.</p></div><button type="button" class="secondary-btn" id="refresh-status">Check connection</button></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

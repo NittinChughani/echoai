@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://nittinchughani.github.io/echoai/"><img alt="Launch ECHO" src="https://img.shields.io/badge/LAUNCH_ECHO-8B5CF6?style=for-the-badge&logo=googlechrome&logoColor=white"/></a>
+  <a href="https://nittinchughani.github.io/echoai/"><img alt="Launch ECHO" src="https://img.shields.io/badge/LAUNCH_ECHO-236C51?style=for-the-badge&logo=googlechrome&logoColor=white"/></a>
   <a href="https://github.com/NittinChughani/echoai"><img alt="Open source" src="https://img.shields.io/badge/OPEN_SOURCE-171923?style=for-the-badge&logo=github&logoColor=white"/></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-16A085?style=for-the-badge"/></a>
 </p>
@@ -44,13 +44,23 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 | **Two AI modes** — ECHO Quick and ECHO Balanced | **Markdown export** — take a conversation with you |
 | **Smart recovery** — automatic retry for temporary connection failures | **Optional model fallback** — clearly labeled responses and manual retry |
 
+### ECHO Studio
+
+Graphite & Jade appearance in Dark and Light modes, a persistent desktop sidebar collapse, compact quick actions, optional wide reading, and a consolidated file-tools menu. The service status panel reports gateway connectivity rather than promising model availability.
+
+- Rename and pin conversations, grouped by date; delete through a themed confirmation dialog.
+- **Branch:** fork an earlier message into a new saved conversation. Edit & resend creates a separate branch for text-only user messages; file-based edits require reattachment. Active file workspaces are not copied to a branch.
+- **Highlights:** bookmark responses in saved chats and jump back to them.
+- **Command palette:** Ctrl/Cmd+K opens searchable commands and saved chats.
+- **Temporary chat:** conversation content is kept in memory only and discarded on exit or reload. Prompts still go to the AI provider; explicitly saved Replay workflows and preferences remain independent.
+
 ### ECHO Motion
 
 Subtle, state-aware motion for the welcome screen, conversation turns, first streamed content, the animated custom model picker, connection feedback, file workspace, dialogs, mobile navigation and Dark/Light switching. No artificial typing delays or reanimation of saved chat history. Native browser effects respect reduced motion and do not alter the AI provider or file processing. See [motion design and tests](docs/MOTION.md).
 
 ### ECHO File Intelligence
 
-Attach up to four files (12 MB each) with the paperclip, drag and drop, or paste an image. PDFs, DOCX, PPTX, XLSX, CSV, common code/text formats, PNG, JPG and WEBP are supported. Files are parsed locally using PDF.js, JSZip and Tesseract.js loaded on demand from version-pinned CDN URLs; files are not uploaded to a storage service.
+Attach up to four files (12 MB each) using the + file-tools menu, drag and drop, or paste an image. PDFs, DOCX, PPTX, XLSX, CSV, common code/text formats, PNG, JPG and WEBP are supported. Files are parsed locally using PDF.js, JSZip and Tesseract.js loaded on demand from version-pinned CDN URLs; files are not uploaded to a storage service.
 
 - **Attach:** previews and removable active files, with session-only file data. The workspace starts minimized; expand the compact attachment row to access file tools. Minimizing preserves attachments and selected context.
 - **Lens:** local PDF/image preview, highlighted text, region selection, and optional OCR (English, Urdu, Hindi). OCR can be inaccurate; it is not object or diagram understanding.

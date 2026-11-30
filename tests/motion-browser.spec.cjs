@@ -138,3 +138,42 @@ test('mobile model popover fits viewport',async({page})=>{
  const b=await page.locator('#model-options').boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(390);
  await page.getByRole('option',{name:/ECHO Quick/}).click();await expect(page.locator('#model-trigger')).toContainText('ECHO Quick');
 });
+
+test('desktop sidebar collapse, restore and persistence',async({page})=>{
+ const errors=await setup(page,reply);
+ await page.locator('#close-sidebar').click();
+ await expect(page.locator('html')).toHaveClass(/sidebar-collapsed/);
+ await expect(page.locator('#open-sidebar')).toBeVisible();
+ await page.reload();await expect(page.locator('html')).toHaveClass(/sidebar-collapsed/);
+ await page.locator('#open-sidebar').click();await expect(page.locator('html')).not.toHaveClass(/sidebar-collapsed/);
+ expect(errors).toEqual([]);
+});
+test('temporary conversations never enter saved history',async({page})=>{
+ const errors=await setup(page,reply);
+ await page.locator('#temporary-chat').click();
+ await page.locator('#message-input').fill('private synthetic conversation');
+ await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
+ expect(await page.evaluate(()=>localStorage.getItem('echo-chat-v2'))).not.toContain('private synthetic conversation');
+ await page.locator('#exit-temporary').click();await expect(page.locator('#hero-title')).toBeVisible();
+ await expect(page.locator('.chat-entry')).toHaveCount(0);expect(errors).toEqual([]);
+});
+test('saved conversations can be highlighted, branched, renamed and pinned',async({page})=>{
+ const errors=await setup(page,reply);
+ await page.locator('#message-input').fill('Original question');await page.locator('#send-button').click();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
+ await page.locator('.message.assistant').getByRole('button',{name:'Bookmark',exact:true}).click();
+ await page.locator('#open-highlights').click();await expect(page.locator('#highlights-list')).toContainText('Hello ECHO!');
+ await page.getByRole('button',{name:'Close highlights'}).click();
+ await page.locator('.message.assistant').getByRole('button',{name:'Branch',exact:true}).click();
+ await expect(page.locator('#current-title')).toContainText('Branch');
+ await expect(page.locator('.chat-entry')).toHaveCount(2);
+ await page.getByRole('button',{name:'Manage Branch · Original question'}).click();
+ await page.getByRole('button',{name:'Rename conversation'}).click();await page.locator('#studio-edit-value').fill('Alternative');await page.getByRole('button',{name:'Save name'}).click();
+ await expect(page.locator('#current-title')).toHaveText('Alternative');
+ await page.getByRole('button',{name:'Manage Alternative'}).click();await page.getByRole('button',{name:'Pin conversation'}).click();
+ await expect(page.locator('.history-group').first()).toHaveText('Pinned');
+ await page.keyboard.press('Control+k');await expect(page.locator('#palette-dialog')).toBeVisible();
+ await page.locator('#palette-search').fill('wide reading');await page.getByRole('button',{name:'Toggle wide reading'}).click();
+ await expect(page.locator('html')).toHaveClass(/wide-reading/);expect(errors).toEqual([]);
+});

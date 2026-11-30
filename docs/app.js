@@ -36,11 +36,14 @@ ECHO MODELS — identity and accurate explanation:
 - Switching between Quick and Balanced changes which hosted model handles the next reply. Both are available without a visitor account, subject to provider limits.
 - If asked which ECHO mode you are currently using, use the current mode supplied in the system message. Don't invent a model name, training claim, or guaranteed performance.
 Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do not claim to browse the web or access tools or files.`;
-  const THEMES = Object.freeze({dark:{label:'Dark',meta:'#0c0b12'},light:{label:'Light',meta:'#f7f6fa'}});
+  const THEMES = Object.freeze({dark:{label:'Dark',meta:'#101614'},light:{label:'Light',meta:'#f5f7f4'}});
   const isValidApi = /^https:\/\/[^\s/?#]+(?:\:\d+)?$/.test(configuredApi);
   const apiUrl = (route) => configuredApi + route;
 
   let chats = [];
+  let temporaryMode=false,temporaryChat=null,sidebarCollapsed=false,wideReading=false;
+  const mobileSidebar=matchMedia('(max-width:850px)');
+  let pendingDelete=null,editAction=null;
   let activeId = null;
   let generating = false;
   let controller = null;
@@ -66,27 +69,29 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     // Keep a bounded amount of history because browsers impose storage limits.
     try {
       const data = chats.slice(0, MAX_CHATS).map(c => ({
-        id: c.id, title: c.title, updated: c.updated,
+        id: c.id, title: c.title, updated: c.updated, pinned:!!c.pinned,
         messages: c.messages.filter(m => m.status === 'done' || m.role === 'user').slice(-55)
-          .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}) }))
+          .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.highlighted?{highlighted:true}:{}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}) }))
       }));
       localStorage.setItem(DATA_KEY, JSON.stringify(data));
-      localStorage.setItem(PREF_KEY, JSON.stringify({ theme, model, instructions, autoFallback }));
+      localStorage.setItem(PREF_KEY, JSON.stringify({ theme, model, instructions, autoFallback, sidebarCollapsed, wideReading }));
     } catch { showToast('Browser storage is full or unavailable. Export your chat to keep it.'); }
   }
   function load() {
     const saved = readJson(DATA_KEY, []);
     if (Array.isArray(saved)) chats = saved.filter(c => c && typeof c.id === 'string' && typeof c.title === 'string' && Array.isArray(c.messages))
       .slice(0, MAX_CHATS).map(c => ({
-        id: c.id, title: c.title.slice(0, 100), updated: Number(c.updated) || Date.now(),
+        id: c.id, title: c.title.slice(0, 100), updated: Number(c.updated) || Date.now(), pinned:c.pinned===true,
         messages: c.messages.filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
-          .slice(-55).map(m => ({ role: m.role, content: m.content.slice(0, 6500), status: 'done', ...(m.role === 'assistant' && Object.hasOwn(MODE_LABEL,m.actualMode) ? {actualMode:m.actualMode, requestedMode:Object.hasOwn(MODE_LABEL,m.requestedMode)?m.requestedMode:m.actualMode} : {}), ...(m.role === 'assistant' && m.interrupted === true ? {interrupted:true} : {}), ...(m.role==='user'&&Array.isArray(m.fileNames)?{fileNames:m.fileNames.filter(x=>typeof x==='string').slice(0,4).map(x=>x.slice(0,160))}:{}) }))
+          .slice(-55).map(m => ({ role: m.role, content: m.content.slice(0, 6500), status: 'done', ...(m.role === 'assistant' && Object.hasOwn(MODE_LABEL,m.actualMode) ? {actualMode:m.actualMode, requestedMode:Object.hasOwn(MODE_LABEL,m.requestedMode)?m.requestedMode:m.actualMode} : {}), ...(m.role === 'assistant' && m.interrupted === true ? {interrupted:true} : {}), ...(m.role==='assistant'&&m.highlighted===true?{highlighted:true}:{}), ...(m.role==='user'&&Array.isArray(m.fileNames)?{fileNames:m.fileNames.filter(x=>typeof x==='string').slice(0,4).map(x=>x.slice(0,160))}:{}) }))
       }));
     const prefs = readJson(PREF_KEY, {});
     // Migrate legacy appearance settings into the two supported modes.
     theme = prefs.theme === 'light' || prefs.theme === 'lavender' ? 'light' : 'dark';
     if (prefs.model === 'quick') model = 'quick';
     autoFallback = prefs.autoFallback !== false;
+    sidebarCollapsed=prefs.sidebarCollapsed===true;wideReading=prefs.wideReading===true;
+    applySidebar();applyReading();
     $('auto-model-fallback').checked = autoFallback;
     if (typeof prefs.instructions === 'string') instructions = prefs.instructions.slice(0, 1200);
     applyTheme();
@@ -100,7 +105,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.toast.classList.add('show');
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 3200);
   }
-  function activeChat() { return chats.find(c => c.id === activeId) || null; }
+  function activeChat() { return temporaryMode?temporaryChat:(chats.find(c => c.id === activeId) || null); }
   function icon(name) { return `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`; }
   function escapeHtml(value) {
     return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -174,75 +179,205 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     persist();
   }
   function toggleTheme() { setTheme(theme==='dark'?'light':'dark'); }
-  function closeSidebar() { els.sidebar.classList.remove('open'); els.scrim.hidden = true; }
-  function openSidebar() { els.sidebar.classList.add('open'); els.scrim.hidden = false; }
-  function startNewChat() {
-    if (generating) stopGeneration();
-    activeId = null;
-    workspace.fresh();
-    els.input.value = '';
-    resizeInput();
-    updateSend();
-    renderAll();
-    closeSidebar();
-    els.input.focus();
+  function applySidebar(){
+    const mobile=mobileSidebar.matches,visible=mobile?els.sidebar.classList.contains('open'):!sidebarCollapsed;
+    document.documentElement.classList.toggle('sidebar-collapsed',!mobile&&sidebarCollapsed);
+    els.sidebar.inert=!visible;
+    els.scrim.hidden=!mobile||!visible;
+    $('open-sidebar').setAttribute('aria-expanded',String(visible));
   }
-  function openChat(id) {
-    if (!chats.some(c => c.id === id)) return;
-    if (generating) stopGeneration();
-    activeId = id;
-    workspace.switchChat(id);
-    renderAll();
-    closeSidebar();
-    els.input.focus();
+  function closeSidebar(force=false){
+    if(mobileSidebar.matches){els.sidebar.classList.remove('open');applySidebar();}
+    else if(force){sidebarCollapsed=true;applySidebar();persist();}
   }
-  function deleteChat(id) {
-    const chat = chats.find(c => c.id === id);
-    if (!chat || !window.confirm(`Delete “${chat.title}”? This cannot be undone.`)) return;
-    if (activeId === id && generating) stopGeneration();
-    workspace.forget(id);
-    chats = chats.filter(c => c.id !== id);
-    if (activeId === id) {activeId = null;workspace.switchChat(null);}
-    persist(); renderAll(); showToast('Conversation deleted.');
+  function openSidebar(){
+    if(mobileSidebar.matches)els.sidebar.classList.add('open');else{sidebarCollapsed=false;persist();}
+    applySidebar();
   }
-  function renderHistory() {
-    els.chatCount.textContent = String(chats.length);
-    els.history.replaceChildren();
-    const q = els.search.value.toLowerCase().trim();
-    const filtered = [...chats].sort((a,b) => b.updated - a.updated).filter(c => c.title.toLowerCase().includes(q));
-    if (!filtered.length) {
-      const div = document.createElement('div');
-      div.className = 'history-empty';
-      div.textContent = q ? 'No matching conversations.' : 'Your conversations will appear here.';
-      els.history.append(div); return;
+  function applyReading(){document.documentElement.classList.toggle('wide-reading',wideReading);$('wide-reading').checked=wideReading;}
+  function leaveTemporary(){
+    if(!temporaryMode)return;
+    if(temporaryChat)workspace.forget(temporaryChat.id);
+    temporaryMode=false;temporaryChat=null;
+  }
+  function startNewChat(temporary=false){
+    if(generating)stopGeneration();
+    leaveTemporary();activeId=null;workspace.fresh();temporaryMode=temporary===true;
+    els.input.value='';resizeInput();renderAll();closeSidebar();els.input.focus();
+  }
+  function openChat(id){
+    if(!chats.some(c=>c.id===id))return;
+    if(generating)stopGeneration();
+    leaveTemporary();activeId=id;workspace.switchChat(id);
+    renderAll();closeSidebar();els.input.focus();
+  }
+  function makeButton(label,fn,cls='studio-menu-item',glyph){
+    const b=document.createElement('button');b.type='button';b.className=cls;
+    if(glyph)b.innerHTML=icon(glyph);const span=document.createElement('span');span.textContent=label;b.append(span);b.addEventListener('click',fn);return b;
+  }
+  function deleteChat(id){
+    const chat=chats.find(c=>c.id===id);if(!chat)return;
+    pendingDelete=id;$('delete-note').textContent='“'+chat.title+'” and its saved highlights will be removed from this browser.';
+    $('delete-dialog').returnValue='';$('delete-dialog').showModal();
+  }
+  function commitDelete(){
+    const id=pendingDelete;pendingDelete=null;if(!id||$('delete-dialog').returnValue!=='delete')return;
+    if(activeId===id&&generating)stopGeneration();
+    workspace.forget(id);chats=chats.filter(c=>c.id!==id);
+    if(activeId===id){activeId=null;workspace.switchChat(null);}
+    persist();renderAll();showToast('Conversation deleted.');
+  }
+  function editDialog(title,note,value,limit,action,submit){
+    editAction=action;$('studio-edit-title').textContent=title;$('studio-edit-note').textContent=note;
+    $('studio-edit-value').maxLength=limit;$('studio-edit-value').value=value;$('studio-edit-submit').textContent=submit;
+    $('studio-edit-dialog').showModal();$('studio-edit-value').focus();$('studio-edit-value').select();
+  }
+  function manageChat(chat){
+    const dlg=$('chat-actions-dialog'),list=$('chat-actions-list');list.replaceChildren();
+    $('chat-actions-title').textContent=chat.title;
+    list.append(makeButton('Rename conversation',()=>{dlg.close();editDialog('Rename conversation','Choose a recognizable title.',chat.title,100,value=>{chat.title=value;persist();renderAll();},'Save name');},'studio-menu-item','pen'),
+      makeButton(chat.pinned?'Unpin conversation':'Pin conversation',()=>{dlg.close();chat.pinned=!chat.pinned;persist();renderHistory();},'studio-menu-item','pin'),
+      makeButton('Delete conversation',()=>{dlg.close();deleteChat(chat.id);},'studio-menu-item danger-text','trash'));
+    dlg.showModal();
+  }
+  function dateGroup(chat){
+    if(chat.pinned)return 'Pinned';
+    const today=new Date();today.setHours(0,0,0,0);
+    const yesterday=new Date(today);yesterday.setDate(yesterday.getDate()-1);
+    const week=new Date(today);week.setDate(week.getDate()-7);
+    return chat.updated>=+today?'Today':chat.updated>=+yesterday?'Yesterday':chat.updated>=+week?'Previous 7 days':'Older';
+  }
+  function renderHistory(){
+    els.chatCount.textContent=String(chats.length);els.history.replaceChildren();
+    const q=els.search.value.toLowerCase().trim();
+    const filtered=[...chats].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||b.updated-a.updated).filter(c=>c.title.toLowerCase().includes(q));
+    if(!filtered.length){const empty=document.createElement('div');empty.className='history-empty';empty.textContent=q?'No matching conversations.':'Your conversations will appear here.';els.history.append(empty);return;}
+    let lastGroup='';
+    for(const chat of filtered){
+      const group=dateGroup(chat);
+      if(group!==lastGroup){const label=document.createElement('div');label.className='history-group';label.textContent=group;els.history.append(label);lastGroup=group;}
+      const button=makeButton(chat.title,()=>openChat(chat.id),'chat-entry'+(activeId===chat.id?' active':''),chat.pinned?'pin':'message');
+      button.querySelector('span').className='entry-title';button.title=chat.title;
+      const menu=makeButton('',()=>manageChat(chat),'entry-delete','ellipsis');menu.title='Manage conversation';menu.setAttribute('aria-label','Manage '+chat.title);
+      const row=document.createElement('div');row.className='chat-entry-row';row.append(button,menu);els.history.append(row);
     }
-    for (const c of filtered) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'chat-entry' + (activeId === c.id ? ' active' : '');
-      button.innerHTML = `<span class="entry-icon">${icon('message')}</span><span class="entry-title"></span>`;
-      button.querySelector('.entry-title').textContent = c.title;
-      button.addEventListener('click', () => openChat(c.id));
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'entry-delete'; del.title = 'Delete conversation';
-      del.setAttribute('aria-label', `Delete ${c.title}`);
-      del.innerHTML = icon('trash');
-      del.addEventListener('click', e => { e.stopPropagation(); deleteChat(c.id); });
-      // A sibling button instead of nested buttons preserves semantic HTML.
-      const row = document.createElement('div');
-      row.className = 'chat-entry-row';
-      row.append(button, del);
-      els.history.append(row);
+  }
+  function addSavedChat(chat){
+    chats.unshift(chat);
+    if(chats.length>MAX_CHATS){
+      // Retain pinned conversations first; release evicted session file objects.
+      const keep=[chat,...chats.slice(1).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||b.updated-a.updated)].slice(0,MAX_CHATS);
+      for(const dropped of chats)if(!keep.includes(dropped))workspace.forget(dropped.id);
+      chats=keep;
     }
+  }
+  function branchChat(index,edited){
+    if(generating||workspace.isBusy())return showToast('Finish the current operation first.');
+    const original=activeChat();if(!original||temporaryMode)return;
+    const message=original.messages[index];if(!message||message.status!=='done')return;
+    const messages=original.messages.slice(0,index+1).filter(m=>m.status==='done').map(m=>{
+      const {highlighted,...copy}=m;return {...copy};
+    });
+    if(edited!==undefined){
+      if(message.role!=='user'||message.fileNames?.length)return showToast('For a file-based edit, reattach the files in a new chat.');
+      messages[messages.length-1]={role:'user',content:edited,status:'done'};
+    }
+    const chat={id:uid(),title:(edited!==undefined?'Edit · ':'Branch · ')+original.title.slice(0,85),updated:Date.now(),messages,pinned:false};
+    addSavedChat(chat);activeId=chat.id;workspace.switchChat(chat.id);els.input.value='';resizeInput();persist();renderAll();
+    showToast('Original conversation preserved.');
+    if(edited!==undefined)void requestAnswer(chat);else els.input.focus();
+  }
+  function editMessage(index,message){
+    if(generating||workspace.isBusy())return showToast('Finish the current operation first.');
+    if(message.fileNames?.length)return showToast('Reattach the original files in a new chat to edit a file-based question.');
+    editDialog('Edit & resend','Creates a new conversation from this point. The original stays intact.',message.content,6500,value=>branchChat(index,value),'Resend in branch');
+  }
+  function toggleHighlight(message){
+    if(temporaryMode)return;
+    message.highlighted=!message.highlighted;persist();renderMessages(false,false);
+  }
+  function showHighlights(){
+    const list=$('highlights-list');list.replaceChildren();let count=0;
+    for(const chat of chats)chat.messages.forEach((message,index)=>{
+      if(!message.highlighted||message.role!=='assistant')return;
+      count++;
+      const row=document.createElement('div');row.className='highlight-row';
+      const open=makeButton(chat.title+' · '+message.content.replace(/\s+/g,' ').slice(0,135),()=>{
+        $('highlights-dialog').close();openChat(chat.id);
+        requestAnimationFrame(()=>els.messages.children[index]?.scrollIntoView({block:'center'}));
+      },'studio-menu-item','bookmark');
+      const remove=makeButton('Remove',()=>{message.highlighted=false;persist();showHighlights();if(activeId===chat.id)renderMessages(false,false);},'file-small-btn');
+      row.append(open,remove);list.append(row);
+    });
+    if(!count){const p=document.createElement('p');p.className='workspace-muted';p.textContent='Bookmark a response to find it here later.';list.append(p);}
+    if(!$('highlights-dialog').open)$('highlights-dialog').showModal();
+  }
+  function commandItems(){
+    const runMode=mode=>{if(generating)return showToast('Finish the response before switching models.');els.model.value=mode;els.model.dispatchEvent(new Event('change',{bubbles:true}));};
+    const commands=[
+      ['New conversation',()=>startNewChat(),'plus'],['Temporary chat',()=>startNewChat(true),'shield'],['Highlights',showHighlights,'bookmark'],
+      ['Attach files',()=>{if(!generating&&!workspace.isBusy())$('file-input').click();},'plus'],
+      ['Lens & Focus',()=>{if(workspace.hasFiles())$('file-workspace-button').click();else showToast('Attach a file first.');},'search'],
+      ['Replay workflows',()=>$('replay-button').click(),'refresh'],
+      ['Switch to ECHO Quick',()=>runMode('quick'),'light'],['Switch to ECHO Balanced',()=>runMode('balanced'),'brain'],
+      ['Toggle sidebar',()=>{if(els.sidebar.inert)openSidebar();else closeSidebar(true);},'panel-open'],
+      ['Toggle wide reading',()=>{wideReading=!wideReading;applyReading();persist();},'message'],
+      ['Switch Dark / Light',toggleTheme,'sun'],['Preferences',()=>openPreferences(false),'settings'],['Service status',openStatus,'refresh']
+    ];
+    return [...commands,...chats.map(chat=>['Open chat: '+chat.title,()=>openChat(chat.id),'message'])];
+  }
+  function renderPalette(){
+    const list=$('palette-results'),q=$('palette-search').value.trim().toLowerCase();list.replaceChildren();
+    for(const [label,action,glyph] of commandItems().filter(c=>c[0].toLowerCase().includes(q)).slice(0,45)){
+      list.append(makeButton(label,()=>{$('palette-dialog').close();action();},'studio-menu-item',glyph));
+    }
+    if(!list.children.length){const p=document.createElement('p');p.className='workspace-muted';p.textContent='No matching commands.';list.append(p);}
+  }
+  function openPalette(){
+    if(document.querySelector('dialog[open]'))return;
+    closeModelPicker();closeAttachmentMenu();$('palette-search').value='';renderPalette();$('palette-dialog').showModal();$('palette-search').focus();
+  }
+  function updateStatusDialog(){
+    $('status-current').textContent=$('presence-label').textContent;
+    $('status-description').textContent=els.presence.title;
+    $('refresh-status').disabled=generating;
+  }
+  function openStatus(){updateStatusDialog();$('status-dialog').showModal();}
+  function closeAttachmentMenu(){
+    $('attachment-menu').hidden=true;$('attachment-menu-trigger').setAttribute('aria-expanded','false');
+  }
+  function bindStudio(){
+    $('close-sidebar').addEventListener('click',()=>{closeSidebar(true);$('open-sidebar').focus();});
+    mobileSidebar.addEventListener('change',()=>{els.sidebar.classList.remove('open');applySidebar();});
+    $('temporary-chat').addEventListener('click',()=>startNewChat(true));$('exit-temporary').addEventListener('click',()=>startNewChat());
+    $('open-highlights').addEventListener('click',showHighlights);$('open-palette').addEventListener('click',openPalette);$('top-palette').addEventListener('click',openPalette);
+    $('palette-search').addEventListener('input',renderPalette);
+    $('palette-dialog').addEventListener('keydown',ev=>{
+      const list=[...$('palette-results').querySelectorAll('button')],index=list.indexOf(document.activeElement);
+      if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();list[(index+(ev.key==='ArrowDown'?1:list.length-1))%list.length]?.focus();}
+      else if(ev.key==='Enter'&&document.activeElement===$('palette-search')){ev.preventDefault();list[0]?.click();}
+    });
+    $('delete-dialog').addEventListener('close',commitDelete);
+    $('studio-edit-close').addEventListener('click',()=>$('studio-edit-dialog').close());
+    $('studio-edit-form').addEventListener('submit',ev=>{ev.preventDefault();const value=$('studio-edit-value').value.trim();if(!value)return;const action=editAction;editAction=null;$('studio-edit-dialog').close();action?.(value);});
+    $('studio-edit-dialog').addEventListener('close',()=>{editAction=null;$('studio-edit-value').value='';});
+    $('service-status').addEventListener('click',openStatus);$('refresh-status').addEventListener('click',()=>{if(!generating)void checkHealth();});
+    $('wide-reading').addEventListener('change',()=>{wideReading=$('wide-reading').checked;applyReading();persist();});
+    const wrap=$('attachment-menu-wrap'),trigger=$('attachment-menu-trigger');
+    trigger.addEventListener('click',()=>{const menu=$('attachment-menu'),open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));$('menu-focus').disabled=!workspace.hasFiles();if(open)menu.querySelector('button:not(:disabled)')?.focus();});
+    $('attachment-menu').addEventListener('click',ev=>{if(ev.target.closest('button'))closeAttachmentMenu();});
+    $('menu-focus').addEventListener('click',()=>$('file-workspace-button').click());
+    document.addEventListener('pointerdown',ev=>{if(!wrap.contains(ev.target))closeAttachmentMenu();});
+    wrap.addEventListener('focusout',ev=>{if(ev.relatedTarget&&!wrap.contains(ev.relatedTarget))closeAttachmentMenu();});
+    wrap.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();closeAttachmentMenu();trigger.focus();}});
   }
   function messageNode(message, index, messages) {
     const el = document.createElement('article');
     el.className = `message ${message.role}`;
-    el.innerHTML = `<div class="message-avatar">${message.role === 'user' ? 'Y' : '<span class="mini-logo"></span>'}</div><div class="message-body"><div class="message-header">${message.role === 'user' ? 'You' : 'ECHO'}</div><div class="message-content"></div><div class="message-actions"></div></div>`;
+    el.innerHTML = `<div class="message-avatar">${message.role === 'user' ? 'Y' : '<span class="mini-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span>'}</div><div class="message-body"><div class="message-header">${message.role === 'user' ? 'You' : 'ECHO'}</div><div class="message-content"></div><div class="message-actions"></div></div>`;
     const content = el.querySelector('.message-content');
     if (message.status === 'loading' && !message.content) {
-      content.innerHTML = '<span class="thinking-dots" aria-label="ECHO is thinking"><i></i><i></i><i></i></span>';
+      content.innerHTML = '<span class="thinking-dots studio-thinking" aria-label="ECHO is thinking"><span class="reply-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span></span>';
       if (message.progress) { const note=document.createElement('span'); note.className='recovery-progress'; note.setAttribute('role','status'); note.textContent=message.progress; content.append(note); }
     }
     else if (message.status === 'error') { content.classList.add('message-error'); if(message.recoverable)content.classList.add('connection-notice'); content.textContent = message.content; }
@@ -266,6 +401,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }
     if(message.role==='assistant'&&message.status==='done')workspace.renderEvidence(content,message);
     const actions = el.querySelector('.message-actions');
+    if(!temporaryMode&&message.status==='done'){
+      if(message.role==='assistant'){const mark=makeButton(message.highlighted?'Bookmarked':'Bookmark',()=>toggleHighlight(message),'message-action highlight-action','bookmark');mark.setAttribute('aria-pressed',String(!!message.highlighted));actions.append(mark);}
+      if(message.role==='user'&&!message.fileNames?.length)actions.append(makeButton('Edit & resend',()=>editMessage(index,message),'message-action','pen'));
+      actions.append(makeButton('Branch',()=>branchChat(index),'message-action','branch'));
+    }
     if (message.content && message.status === 'done') {
       const copy = document.createElement('button'); copy.type='button';copy.className='message-action';copy.innerHTML=icon('copy')+' Copy';
       copy.addEventListener('click', () => copyText(message.content)); actions.append(copy);
@@ -282,17 +422,19 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     return el;
   }
   function scrollBottom() { els.view.scrollTop = els.view.scrollHeight; }
-  function renderMessages(newTurn=false) {
+  function renderMessages(newTurn=false,scroll=true) {
     const chat = activeChat();
     els.messages.replaceChildren();
     if (!chat) {window.EchoMotion?.messages(null,els.messages);return;}
     chat.messages.forEach((m, i) => els.messages.append(messageNode(m, i, chat.messages)));
     window.EchoMotion?.messages(chat,els.messages,newTurn);
-    requestAnimationFrame(scrollBottom);
+    if(scroll)requestAnimationFrame(scrollBottom);
   }
   function renderAll(newTurn=false) {
     const chat = activeChat();
-    els.title.textContent = chat?.title || 'New conversation';
+    els.title.textContent = temporaryMode?'Temporary conversation':chat?.title || 'New conversation';
+    $('temporary-notice').hidden=!temporaryMode;
+    $('temporary-chat').classList.toggle('active',temporaryMode);
     els.welcome.hidden = !!chat;
     els.view.hidden = !chat;
     renderHistory();
@@ -309,7 +451,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.stop.hidden = !generating;
     els.model.disabled = generating;
     $('model-trigger').disabled=generating;
-    if(generating)closeModelPicker();
+    $('attachment-menu-trigger').disabled=generating;
+    if(generating){closeModelPicker();closeAttachmentMenu();}
     workspace.render();
   }
   function syncModelPicker(){
@@ -374,7 +517,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     let chat = activeChat();
     if (chat) return chat;
     chat = {id:uid(),title:firstPrompt.replace(/\s+/g,' ').slice(0,48) || 'New conversation',updated:Date.now(),messages:[]};
-    chats.unshift(chat);chats = chats.slice(0, MAX_CHATS);activeId = chat.id;
+    if(temporaryMode){temporaryChat=chat;}else addSavedChat(chat);
+    activeId=chat.id;
     return chat;
   }
   function parseSseEvent(raw, onChunk) {
@@ -415,7 +559,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const last = els.messages.lastElementChild;
     if (!last) return;
     const content = last.querySelector('.message-content');
-    if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);}
+    if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);last.classList.add('is-streaming');}
     scrollBottom();
   }
   class ChatFailure extends Error {
@@ -453,6 +597,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.presence.dataset.state=state;
     $('presence-label').textContent=label;
     els.presence.title=detail;
+    if($('status-dialog')?.open)updateStatusDialog();
   }
   async function waitForConnection(chat,target,signal,deadline){
     if(navigator.onLine!==false)return;
@@ -682,6 +827,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function openPreferences(showModels) {
     closeModelPicker();
     els.instructions.value = instructions;
+    $('wide-reading').checked=wideReading;
     $('auto-model-fallback').checked = autoFallback;
     const modelGuide = $('model-guide');
     if (showModels) modelGuide.open = true;
@@ -690,10 +836,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (showModels) modelGuide.scrollIntoView({block:'nearest'});
   }
   function bind() {
-    $('new-chat').addEventListener('click',startNewChat);
+    $('new-chat').addEventListener('click',()=>startNewChat());
+    bindStudio();
     $('open-sidebar').addEventListener('click',openSidebar);
-    $('close-sidebar').addEventListener('click',closeSidebar);
-    els.scrim.addEventListener('click',closeSidebar);
+
+    els.scrim.addEventListener('click',()=>closeSidebar());
     els.search.addEventListener('input',renderHistory);
     els.send.addEventListener('click',send);
     els.stop.addEventListener('click',stopGeneration);
@@ -723,8 +870,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if (btn) {const code=btn.closest('pre')?.querySelector('code')?.textContent;if(code) void copyText(code);}
     });
     document.addEventListener('keydown',e=>{
-      if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k') {e.preventDefault();startNewChat();}
-      if (e.key==='Escape') closeSidebar();
+      if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k') {e.preventDefault();openPalette();}
+      if (e.key==='Escape'&&!document.querySelector('dialog[open]')) closeSidebar();
     });
   }
   $('quick-model-name').textContent = useCloudflare ? '@cf/meta/llama-3.1-8b-instruct-fast' : OVH_MODELS.quick;

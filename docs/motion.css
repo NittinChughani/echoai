@@ -79,3 +79,14 @@
  @keyframes echo-model-check{0%{scale:.7}65%{scale:1.14}100%{scale:1}}
  @keyframes echo-connection{0%,100%{opacity:.6;scale:.9}50%{opacity:1;scale:1.2}}
 }
+
+@media screen and (prefers-reduced-motion:no-preference){
+ .hero-resonance i{animation:echo-resonate 1.8s ease-in-out 2;animation-delay:calc(var(--order) * 70ms)}
+ .reply-resonance i{animation:echo-resonate .9s ease-in-out infinite;animation-delay:calc(var(--order) * 55ms)}
+ .is-streaming .mini-resonance i{animation:echo-resonate .8s ease-in-out infinite;animation-delay:calc(var(--order) * 65ms)}
+ .studio-popover:not([hidden]){animation:echo-model-menu 220ms var(--echo-ease)}
+ .studio-menu-item,.studio-nav{transition:background-color 150ms,border-color 150ms,translate 180ms var(--echo-ease)}
+ .studio-menu-item:hover{translate:2px 0}
+ html.echo-motion-paused :is(.hero-resonance,.reply-resonance,.mini-resonance) i{animation-play-state:paused!important}
+ @keyframes echo-resonate{0%,100%{scale:1 .65}45%{scale:1 1.2}70%{scale:1 .85}}
+}
