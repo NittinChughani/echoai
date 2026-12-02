@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Ideas start here.</strong><br/>
-  A free, no-signup AI and file workspace with two assistant modes, saved conversations, Dark/Light appearance, and local document tools.
+  A free, no-signup AI and file workspace with four assistant modes, a video generation tool, chat search, saved conversations, Dark/Light appearance, and local document tools.
 </p>
 
 <p align="center">
