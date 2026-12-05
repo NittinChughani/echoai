@@ -1,5 +1,5 @@
 // Local-only integration: exercise the production class in workerd with SQLite.
-const { Miniflare }=require('miniflare');
+const { Miniflare, convertV4MiniflareOptions }=require('miniflare');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync('cloudflare/worker.js','utf8');
@@ -12,7 +12,8 @@ const testClass=[
  '}'
 ].join('\n');
 (async()=>{
- const mf=new Miniflare({modules:true,script:source+'\n'+testClass,compatibilityDate:'2026-12-03',durableObjects:{PROBE:{className:'BackupProbe',useSQLite:true}}});
+ const opts={modules:true,script:source+'\n'+testClass,compatibilityDate:'2026-12-03',durableObjects:{PROBE:{className:'BackupProbe',useSQLite:true}}};
+ const mf=new Miniflare(typeof convertV4MiniflareOptions==='function'?convertV4MiniflareOptions(opts):opts);
  try{
   const ns=await mf.getDurableObjectNamespace('PROBE'),stub=ns.get(ns.idFromName('test-a')),other=ns.get(ns.idFromName('test-b'));
   const call=async (obj,body,path='/backup')=>{const res=await obj.fetch('https://probe.internal'+path,{method:'POST',body:JSON.stringify(body)});return {status:res.status,...await res.json()};};
