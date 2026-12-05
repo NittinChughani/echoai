@@ -907,7 +907,6 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('voice-cancel').hidden=phase!=='opening'&&phase!=='processing';
     button.setAttribute('aria-pressed',String(phase==='listening'));button.setAttribute('aria-label',phase==='listening'?'Stop recording':phase==='processing'?'Transcribing recording':phase==='opening'?'Opening microphone':'Dictate prompt');
   }
-  $('voice-cancel').addEventListener('click',()=>recognition?.abort());
   async function cloudDictate(){
     if(generating||recognition)return;
     if(!window.EchoAuth?.signedIn()){if(window.EchoAuth?.hasGoogleSession()){showToast('Checking your ECHO account before cloud transcription…');if(!await window.EchoAuth.verifySession()){showToast('Cloud voice needs a verified account. Open Account and retry verification.');return;}}else{window.EchoAuth?.open('Sign in to use cloud voice transcription.');return;}}
@@ -1042,6 +1041,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     for(const type of ['image','video'])$('menu-'+type).addEventListener('click',()=>{if(generating)return;els.model.value=type;els.model.dispatchEvent(new Event('change',{bubbles:true}));});
     $('clear-creative').addEventListener('click',()=>{els.model.value=lastChatModel;els.model.dispatchEvent(new Event('change',{bubbles:true}));els.input.focus();});
     $('voice-input').addEventListener('click',dictate);
+    $('voice-cancel').addEventListener('click',()=>recognition?.abort());
     bindStudio();chatSearch.bind();
     $('open-sidebar').addEventListener('click',openSidebar);
 
