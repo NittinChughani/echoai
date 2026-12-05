@@ -7,8 +7,8 @@
   // Keep the composer compact unless the visitor explicitly opens file controls.
   let expanded=false;
   function setExpanded(value){const next=Boolean(value),changed=next!==expanded;expanded=next;render();if(changed)window.EchoMotion?.workspace(expanded);}
-  const replayKey='echo-replay-v1';
-  let workflows=[];try{const data=JSON.parse(localStorage.getItem(replayKey)||'[]');if(Array.isArray(data))workflows=data.filter(F.validWorkflow).slice(0,30);}catch{}
+  let replayKey='echo-replay-v1';
+  let workflows=[];function loadReplay(){workflows=[];try{const data=JSON.parse(localStorage.getItem(replayKey)||'[]');if(Array.isArray(data))workflows=data.filter(F.validWorkflow).slice(0,30);}catch{}}loadReplay();
   const button=(label,fn,cls='file-small-btn')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.addEventListener('click',fn);return b;};
   const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const size=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -23,6 +23,7 @@
     if($('file-workspace').open)$('file-workspace').close();
     $('file-status').textContent='';render();
   }
+  function switchScope(account){generation++;busy=false;const all=new Set([...items,...Array.from(libraryByChat.values()).flat()]);all.forEach(dispose);libraryByChat.clear();activeKey='draft';items=[];current=null;canvas=null;rect=null;dragStart=null;expanded=false;replayKey=window.EchoStorage.key('echo-replay-v1',account);loadReplay();$('file-status').textContent='';$('lens-text').value='';$('source-text').textContent='';if($('file-workspace').open)$('file-workspace').close();if($('replay-dialog').open)$('replay-dialog').close();render();}
   function adopt(id){if(activeKey==='draft'){libraryByChat.delete('draft');activeKey=id;libraryByChat.set(id,items);}}
   function forget(id){const list=libraryByChat.get(id)||[];list.forEach(dispose);libraryByChat.delete(id);if(id===activeKey){items=[];generation++;busy=false;expanded=false;$('file-status').textContent='';render();}}
   function fresh(){const list=libraryByChat.get('draft')||[];list.forEach(dispose);libraryByChat.delete('draft');if(activeKey==='draft'){items=[];generation++;busy=false;current=null;expanded=false;$('file-status').textContent='';render();}else switchChat(null);}
@@ -226,5 +227,5 @@
     if(!p.sources.length&&!p.image)throw Error('No readable text or supported image selected. Open Lens to extract text or remove the file.');
     return p;
   }
-  window.EchoWorkspace={bind,open,switchChat,adopt,forget,fresh,packet,renderEvidence,render,hasFiles:()=>items.length>0,isBusy:()=>busy,setVision:value=>{visionReady=!!value;$('vision-state').textContent=visionReady?'Image vision enabled · OCR also available':'Image OCR available · full visual understanding not enabled';if($('file-workspace').open&&current&&canvas)$('lens-image').hidden=!visionReady;}};
+  window.EchoWorkspace={bind,open,switchChat,switchScope,adopt,forget,fresh,packet,renderEvidence,render,hasFiles:()=>items.length>0,isBusy:()=>busy,setVision:value=>{visionReady=!!value;$('vision-state').textContent=visionReady?'Image vision enabled · OCR also available':'Image OCR available · full visual understanding not enabled';if($('file-workspace').open&&current&&canvas)$('lens-image').hidden=!visionReady;}};
 })();

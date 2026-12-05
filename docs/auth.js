@@ -87,7 +87,7 @@
  $('echo-delete-final').addEventListener('click',async()=>{
    if(!client||!user||busy||$('echo-delete-word').value!=='DELETE')return;
    busy=true;paint();let message='';
-   try{const current=user,uid=current.uid;if(window.EchoPlus?.isBackupReady()){await window.EchoBackup.call('purge');}await sdk.deleteUser(current);try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{}user=null;verified=false;verificationNote='';resetConfirm();changed();message='ECHO account deleted. Local conversations remain on this browser.';}
+   try{const current=user,uid=current.uid;if(window.EchoPlus?.isBackupReady()){await window.EchoBackup.call('purge');}await sdk.deleteUser(current);user=null;verified=false;verificationNote='';resetConfirm();changed();let cleared=window.EchoStorage?.removeAccount(localStorage,uid)===true;try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{cleared=false;}message=cleared?'ECHO account deleted. Its local workspace was cleared; other workspaces remain.':'ECHO account deleted, but some local data could not be cleared. Clear site storage if needed (this affects all accounts on this browser).';}
    catch(e){const code=String(e?.code||'unknown');message=code==='auth/requires-recent-login'?'For security, sign out and sign in again, then repeat the DELETE confirmation. No account was deleted.':'Account deletion did not complete ('+code+'). Please try again.';}
    finally{busy=false;paint();$('echo-auth-status').textContent=message;}
  });
