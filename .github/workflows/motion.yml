@@ -19,6 +19,10 @@ jobs:
           for file in docs/*.js; do node --check "$file"; done
       - name: File engine and motion tests
         run: node --test tests/*.test.cjs
+      - name: Test SQLite snapshot retention in local Workers runtime
+        run: |
+          npm install --no-save --no-package-lock wrangler@4.171.0
+          node tests/backup-runtime.cjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 8

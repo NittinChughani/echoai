@@ -12,7 +12,7 @@ binding = "AI"
 FIREBASE_PROJECT_ID = "echo-ai-9ce60"
 ECHO_AUTH_REQUIRED = "1"
 ECHO_IMAGE_ENABLED = "0"
-ECHO_BACKUP_ENABLED = "0"
+ECHO_BACKUP_ENABLED = "1"
 
 [[durable_objects.bindings]]
 name = "GUEST_TRIAL"
