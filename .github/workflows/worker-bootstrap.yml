@@ -1,8 +1,8 @@
 name: ECHO Worker binding bootstrap
 on:
   push:
-    branches: ['feature/vazel-creative-workspace']
-    paths: ['wrangler.toml', '.github/workflows/worker-bootstrap.yml']
+    branches: ['main']
+    paths: ['cloudflare/worker.js', 'wrangler.toml', '.github/workflows/worker-bootstrap.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   bootstrap:
-    if: github.repository == 'NittinChughani/echoai' && github.ref == 'refs/heads/feature/vazel-creative-workspace'
+    if: github.repository == 'NittinChughani/echoai' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

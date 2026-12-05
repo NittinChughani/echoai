@@ -54,7 +54,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   let toastTimer = 0;
   let instructions = '';
   let theme = 'dark';
-  let model = 'balanced', lastChatModel='balanced', recognition=null;
+  let model = 'balanced', lastChatModel='balanced', recognition=null, cloudVoiceNext=false;
   const imageMedia=new Map();
   let autoFallback = true;
   const RECOVERY_DELAYS = [0,2500,8000,12000];
@@ -901,19 +901,53 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }catch(e){if(controller===my){target.status='error';target.content=my.signal.aborted?'Image creation stopped.':String(e.message||'Image creation failed.');}}
     finally{if(controller===my){controller=null;generating=false;persist();renderAll();}}
   }
+  async function cloudDictate(){
+    if(generating||recognition)return;
+    if(!window.EchoAuth?.signedIn()){window.EchoAuth?.open('Sign in and verify your account to use cloud voice transcription.');return;}
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){showToast('Recording is unavailable in this browser.');return;}
+    if(!window.confirm('Use cloud transcription? Your microphone recording (up to 15 seconds) will be sent to Cloudflare Workers AI for transcription. ECHO does not save the recording. Do not record sensitive information or other people without permission.'))return;
+    const button=$('voice-input'),status=$('voice-status'),prefix=els.input.value;
+    let stream,recorder,timer,parts=[],cancelled=false;
+    const cleanup=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());if(recognition===control)recognition=null;button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Dictate prompt');status.hidden=true;};
+    const control={stop:()=>{if(recorder?.state==='recording')recorder.stop();else{cancelled=true;cleanup();}},abort:()=>{cancelled=true;if(recorder?.state==='recording')recorder.stop();cleanup();}};
+    recognition=control;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(cancelled){cleanup();return;}
+      recorder=new MediaRecorder(stream,{audioBitsPerSecond:64000});
+      recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+      recorder.onerror=()=>{cancelled=true;cleanup();showToast('Could not record audio.');};
+      recorder.onstop=async()=>{
+        clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());
+        if(cancelled){cleanup();return;}
+        status.textContent='Transcribing…';
+        try{
+          const blob=new Blob(parts,{type:recorder.mimeType});parts=[];
+          if(!blob.size||blob.size>500000)throw Error('Recording is empty or too large.');
+          const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';
+          for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+          const res=await fetch(apiUrl('/api/transcribe'),{method:'POST',headers:await window.EchoAuth.headers(),body:JSON.stringify({audio:btoa(binary)}),signal:AbortSignal.timeout(45000)});
+          const data=await res.json();if(!res.ok)throw Error(data.error||'Transcription failed.');
+          if(!cancelled&&recognition===control){els.input.value=(prefix+(prefix?' ':'')+data.text).slice(0,els.input.maxLength);els.input.dispatchEvent(new Event('input',{bubbles:true}));}
+        }catch(e){if(!cancelled)showToast(e.message||'Cloud transcription failed.');}finally{cleanup();}
+      };
+      button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','Stop recording');status.hidden=false;status.textContent='Recording for cloud transcription · up to 15 seconds';
+      recorder.start();timer=setTimeout(()=>control.stop(),15000);
+    }catch(e){cleanup();showToast(e?.name==='NotAllowedError'?'Microphone permission was denied.':'Could not open microphone.');}
+  }
   function dictate(){
     if(generating)return;
     if(recognition){recognition.stop();return;}
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!Speech){showToast('Voice input is not supported in this browser. You can still type your prompt.');return;}
+    if(!Speech||cloudVoiceNext){void cloudDictate();return;}
     const button=$('voice-input'),status=$('voice-status'),r=new Speech();recognition=r;
     const prefix=els.input.value;let spoken='';
-    r.lang=navigator.language||'en-US';r.interimResults=true;r.continuous=false;
+    r.lang='en-US';r.interimResults=true;r.continuous=false;
     button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','Stop dictation');status.hidden=false;status.textContent='Listening… Your browser may use an online speech service.';
     r.onresult=e=>{spoken=Array.from(e.results).map(x=>x[0].transcript).join(' ');els.input.value=(prefix+(prefix&&spoken?' ':'')+spoken).slice(0,els.input.maxLength);els.input.dispatchEvent(new Event('input',{bubbles:true}));};
-    r.onerror=()=>{showToast('Voice input could not continue. Check microphone permission and connection.');};
+    r.onerror=e=>{cloudVoiceNext=true;const error=e?.error||'unknown';showToast(error==='not-allowed'?'Microphone access was denied. Check permissions and retry.':'Browser speech service failed ('+error+'). Click the microphone again to try cloud transcription.');};
     const finish=()=>{if(recognition===r)recognition=null;button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Dictate prompt');status.hidden=true;};
-    r.onend=finish;try{r.start();}catch{finish();showToast('Could not start voice input.');}
+    r.onend=finish;try{r.start();}catch{finish();cloudVoiceNext=true;showToast('Browser speech could not start. Click the microphone again for cloud transcription.');}
   }
   function send() {
     if (generating || workspace.isBusy()) return;
