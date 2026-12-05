@@ -418,6 +418,7 @@ test('optional account rollout verifies Google sign-in without restricting guest
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
   if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,accountSetupReady:true,visitorsNeedLogin:false,imageGeneration:false},headers});
   if(url.pathname==='/api/account'){expect(route.request().headers().authorization).toBe('Bearer mock-firebase-token');return route.fulfill({json:{verified:true},headers});}
+  if(url.pathname==='/api/backup'){expect(route.request().postDataJSON().action).toBe('prepare-delete');return route.fulfill({json:{ok:true},headers});}
   if(url.pathname==='/api/transcribe'){voiceCalls++;if(voiceCalls===1)return route.abort();return route.fulfill({json:{text:'Voice test'},headers});}
   return route.abort();
  });
