@@ -115,13 +115,13 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
   if(!AUTH_READY(env))return {error:err('ECHO account access is not configured yet.',503,origin)};
   const token=request.headers.get('Authorization');
   if(token){
-    if(!/^Bearer [A-Za-z0-9._-]{20,4096}$/.test(token))return {error:signInRequired(origin,'Your session is invalid. Please sign in again.')};
+    if(!/^Bearer [A-Za-z0-9._-]{20,8192}$/.test(token))return {error:signInRequired(origin,'Your session is invalid. Please sign in again.')};
     try{
       const jwt=token.slice(7),parts=jwt.split('.');
       if(parts.length!==3||parts.some(p=>!p||!/^[A-Za-z0-9_-]+$/.test(p)))return {error:signInRequired(origin)};
       let claims;
       try{
-        const decode=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+        const decode=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0))));
         const header=decode(parts[0]);claims=decode(parts[1]);
         const now=Math.floor(Date.now()/1000);
         // These are only preliminary checks; never trust decoded claims without Google's verification below.
@@ -136,10 +136,11 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
       // and returns the live account; no service account private key is needed.
       const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(env.FIREBASE_API_KEY),{
         method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({idToken:jwt}),
-        redirect:'error',signal:AbortSignal.timeout(8000)});
+        redirect:'error',signal:AbortSignal.timeout(10000)});
       if(!res.ok){
         const failure=await res.json().catch(()=>({}));
         const code=failure?.error?.message;
+        if(/API_KEY_INVALID|API key not valid|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|PERMISSION_DENIED|PROJECT_NOT_FOUND/i.test(String(code||''))||res.status===403)return {error:json({error:'Firebase account lookup is blocked by the server API key or project configuration. Contact the ECHO owner.',code:'firebase_lookup_configuration'},503,origin)};
         return {error:['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_NOT_FOUND','USER_DISABLED','INVALID_USER_TOKEN','USER_TOKEN_EXPIRED'].includes(code)||res.status===401
           ?signInRequired(origin,'Your session expired. Please sign in again.'):err('Account verification is temporarily unavailable.',503,origin)};
       }
@@ -218,7 +219,7 @@ export default {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
     if (request.method === 'OPTIONS') {
-      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account') return err('Not found.', 404, origin);
+      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account' && pathname !== '/api/transcribe') return err('Not found.', 404, origin);
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
@@ -236,8 +237,8 @@ export default {
       if(access.error)return access.error;
       return json({verified:true},200,origin);
     }
-    const extended=pathname==='/api/advanced-chat', imageTask=pathname==='/api/image';
-    if (pathname !== '/api/chat' && !extended && !imageTask) return err('Not found.', 404, origin);
+    const extended=pathname==='/api/advanced-chat', imageTask=pathname==='/api/image', voiceTask=pathname==='/api/transcribe';
+    if (pathname !== '/api/chat' && !extended && !imageTask && !voiceTask) return err('Not found.', 404, origin);
     if (request.method !== 'POST') return err('Only POST is supported.', 405, origin);
     if (!request.headers.get('content-type')?.toLowerCase().includes('application/json')) {
       return err('Expected JSON.', 415, origin);
@@ -265,6 +266,19 @@ export default {
       data = JSON.parse(body);
     } catch {
       return err('Invalid chat request.', 400, origin);
+    }
+    if(voiceTask){
+      const access=await authorize(request,env,origin,true,true);
+      if(access.error)return access.error;
+      if(typeof data?.audio!=='string'||data.audio.length<64||data.audio.length>700000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.audio))return err('Invalid or oversized recording.',400,origin);
+      try{
+        const rate=await env.CHAT_LIMITER.limit({key:'voice:'+access.user});
+        if(!rate.success)return err('Too many recordings. Try again shortly.',429,origin);
+        const output=await env.AI.run('@cf/openai/whisper-large-v3-turbo',{audio:data.audio,task:'transcribe'});
+        const transcript=typeof output?.text==='string'?output.text.trim():'';
+        if(!transcript)return err('No speech detected. Try again.',422,origin);
+        return json({text:transcript.slice(0,12000)},200,origin);
+      }catch(e){if(/3036|quota|429|rate.limit|capacity/i.test(String(e?.message||'')))return err('The free AI allowance is exhausted or busy.',429,origin);return err('Cloud transcription is temporarily unavailable.',502,origin);}
     }
     if(imageTask)return generateImage(data,request,env,origin);
     if(extended&&(!['advanced','developer'].includes(data?.mode)||data.task!==undefined))return err('Invalid advanced chat request.',400,origin);
@@ -309,9 +323,9 @@ export default {
       const labels={quick:'Vazel 1 Flash',balanced:'Vazel 1',advanced:'Vazel 1 Pro',developer:'Vazel 1 Code'};
       const system=SYSTEM+'\nCurrent selected ECHO mode: '+labels[mode]+' ('+MODELS[mode]+')'+(mode==='developer'?'\nPrefer correct, complete, maintainable code. Explain assumptions, do not claim to execute or test code.':'')+(preference?'\nStyle preference: '+preference:'');
       const chatMessages=[{role:'system',content:system},...messages.map((m,i)=>image&&i===messages.length-1?{role:'user',content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:image}}]}:m)];
-      // GPT-OSS binding supports the Responses API. The final answer is separate from reasoning.
+      // GPT-OSS uses Cloudflare's documented chat-completions message format. Only final answer content is exposed.
       // Qwen uses standard chat completions; bound completion budgets protect shared free usage.
-      const params=mode==='advanced'?{input:chatMessages,reasoning:{effort},max_output_tokens:effort==='high'?6144:effort==='low'?3072:4096,stream:true,store:false}
+      const params=mode==='advanced'?{messages:chatMessages,reasoning_effort:effort,max_completion_tokens:effort==='high'?6144:effort==='low'?3072:4096,stream:true,store:false}
         :mode==='developer'?{messages:chatMessages,stream:true,max_completion_tokens:4096,reasoning_effort:'low',store:false}
         :{messages:chatMessages,stream:true,max_tokens:mode==='quick'?512:900};
       const output=await env.AI.run(MODELS[mode],params);

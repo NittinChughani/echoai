@@ -55,3 +55,5 @@ test('optional account preflight requires a genuine Google account even before g
    assert.equal((await handler.fetch(request('/api/account',{},{Authorization:'Bearer '+token}),env)).status,403);
  }finally{global.fetch=old;}
 });
+
+test('cloud transcription rejects unauthenticated access before inference',async()=>{let calls=0;const env={ECHO_AUTH_REQUIRED:'0',FIREBASE_PROJECT_ID:'echo-ai-9ce60',FIREBASE_API_KEY:'AIza'+'A'.repeat(35),GUEST_TRIAL:{},CHAT_LIMITER:{},AI:{run:async()=>{calls++;}}};assert.equal((await handler.fetch(request('/api/transcribe',{audio:'A'.repeat(100)}),env)).status,403);assert.equal(calls,0);});
