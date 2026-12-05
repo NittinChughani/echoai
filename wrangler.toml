@@ -10,7 +10,7 @@ binding = "AI"
 
 [vars]
 FIREBASE_PROJECT_ID = "echo-ai-9ce60"
-ECHO_AUTH_REQUIRED = "0"
+ECHO_AUTH_REQUIRED = "1"
 ECHO_IMAGE_ENABLED = "0"
 
 [[durable_objects.bindings]]

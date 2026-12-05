@@ -29,7 +29,7 @@ jobs:
         run: npm install --no-save --no-package-lock wrangler@4.171.0
       - name: Validate Worker bundle without publishing
         run: npx --no-install wrangler deploy --dry-run --outdir /tmp/echo-worker-dry-run
-      - name: Deploy existing Worker with feature flags disabled
+      - name: Deploy existing Worker with guest trial enabled and images disabled
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -38,12 +38,12 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           npx --no-install wrangler deploy
-      - name: Verify live health and backward compatibility
+      - name: Verify live health and guest trial activation
         run: |
           curl --fail --silent --show-error --retry 4 --retry-delay 3 \
             -H 'Origin: https://nittinchughani.github.io' \
             'https://echo-ai.kingnkc18.workers.dev/api/health' > /tmp/echo-health.json
-          node -e "const h=require('/tmp/echo-health.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==false||h.imageGeneration!==false) {throw Error('Worker readiness or activation flags not verified')} console.log('AI and account bindings ready; authentication and image generation disabled.')"
+          node -e "const h=require('/tmp/echo-health.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false) {throw Error('Worker readiness or activation flags not verified')} console.log('AI and account bindings ready; guest trial enabled, image generation disabled.')"
       - name: Verify unauthenticated account preflight is rejected
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-account.json -w '%{http_code}' \
@@ -62,3 +62,19 @@ jobs:
           console.log('Firebase lookup probe:',res.status,typeof data.code==='string'?data.code:'no-code');
           if(res.status!==403||data.code!=='sign_in_required')throw Error('Firebase lookup did not reject the invalid token as expected. Review safe diagnostic code.');
           NODE
+
+      - name: Verify live guest cannot access restricted modes
+        run: |
+          status=$(curl --silent --show-error -o /tmp/echo-guest.json -w '%{http_code}' \
+            -X POST -H 'Origin: https://nittinchughani.github.io' -H 'Content-Type: application/json' \
+            --data '{"mode":"balanced","messages":[{"role":"user","content":"Health probe"}]}' 'https://echo-ai.kingnkc18.workers.dev/api/chat')
+          test "$status" = "403"
+          node -e "const h=require('/tmp/echo-guest.json'); if(h.code!=='sign_in_required')throw Error('Restricted guest mode was not rejected')"
+      - name: Roll back activation flags if deployment checks fail
+        if: failure()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if test -x node_modules/.bin/wrangler; then npx --no-install wrangler deploy --var ECHO_AUTH_REQUIRED:0 --var ECHO_IMAGE_ENABLED:0; fi
