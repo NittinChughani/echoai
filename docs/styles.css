@@ -372,3 +372,9 @@ button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background
 @media(prefers-reduced-motion:reduce){.voice-resonance i{animation:none!important}}
 
 #voice-retry[hidden]{display:none}.voice-status[data-phase=failed]{border-color:var(--stroke2)}.voice-status[data-phase=failed] .voice-resonance{opacity:.4}.voice-status button{font-size:11px;padding:5px 8px}.voice-status{flex-wrap:wrap}
+
+/* Guest locks are actual disabled controls, not decorative placeholders. */
+[data-access-locked=true],[data-access-locked=true]:hover,[data-access-locked=true]:focus-visible{opacity:.43!important;cursor:not-allowed!important;transform:none!important;translate:none!important;scale:none!important;background:transparent!important;border-color:transparent!important;animation:none!important;box-shadow:none!important}
+.model-option[data-access-locked=true] .model-check{display:none}.model-option[data-access-locked=true]::after{content:'Sign in';font-size:10px;white-space:nowrap;color:var(--muted);margin-left:auto}.studio-menu-item[data-access-locked=true]::after{content:'Sign in';font-size:10px;margin-left:auto;white-space:nowrap;color:var(--muted)}
+.conversation-view{overflow-anchor:none}
+.welcome .hero-description{margin-bottom:0}
