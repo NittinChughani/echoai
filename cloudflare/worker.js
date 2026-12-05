@@ -110,8 +110,8 @@ const IMAGE_READY = env => AUTH_REQUIRED(env) && AUTH_READY(env) && env.ECHO_IMA
 function signInRequired(origin,message='Continue with Google to unlock the full ECHO experience.') {
   return json({error:message,code:'sign_in_required'},403,origin);
 }
-async function authorize(request,env,origin,restricted=false) {
-  if(!AUTH_REQUIRED(env))return restricted?{error:err('This tool requires the authenticated ECHO deployment.',503,origin)}:{user:null,legacy:true};
+async function authorize(request,env,origin,restricted=false,forceAuth=false) {
+  if(!AUTH_REQUIRED(env)&&!forceAuth)return restricted?{error:err('This tool requires the authenticated ECHO deployment.',503,origin)}:{user:null,legacy:true};
   if(!AUTH_READY(env))return {error:err('ECHO account access is not configured yet.',503,origin)};
   const token=request.headers.get('Authorization');
   if(token){
@@ -218,11 +218,23 @@ export default {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
     if (request.method === 'OPTIONS') {
-      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image') return err('Not found.', 404, origin);
+      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account') return err('Not found.', 404, origin);
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
       return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function' && (!AUTH_REQUIRED(env)||AUTH_READY(env)), accountSetupReady:AUTH_READY(env), imageGeneration:IMAGE_READY(env), visitorsNeedLogin:AUTH_REQUIRED(env), vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
+    }
+    // Safe preflight: account verification only, no inference or guest consumption.
+    if(pathname==='/api/account'){
+      if(request.method!=='POST')return err('Only POST is supported.',405,origin);
+      if(!AUTH_READY(env))return err('ECHO account access is not configured yet.',503,origin);
+      try {
+        const rate=await env.CHAT_LIMITER.limit({key:'account-check:'+(request.headers.get('CF-Connecting-IP')||'unknown')});
+        if(!rate.success)return err('Too many account checks. Please try again shortly.',429,origin);
+      } catch {return err('Account verification is temporarily unavailable.',503,origin);}
+      const access=await authorize(request,env,origin,true,true);
+      if(access.error)return access.error;
+      return json({verified:true},200,origin);
     }
     const extended=pathname==='/api/advanced-chat', imageTask=pathname==='/api/image';
     if (pathname !== '/api/chat' && !extended && !imageTask) return err('Not found.', 404, origin);

@@ -970,7 +970,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
         if(!res.ok)throw Error('Health check failed');
         const status=await res.json();
-        window.EchoAuth?.updateRequired(status.visitorsNeedLogin);
+        window.EchoAuth?.updateRequired(status.visitorsNeedLogin,status.accountSetupReady);
         if(status.ready)workspace.setVision(status.vision===true);
         if(version!==healthVersion||generating)return;
         if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');

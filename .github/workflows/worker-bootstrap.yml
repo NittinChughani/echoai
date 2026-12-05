@@ -44,3 +44,10 @@ jobs:
             -H 'Origin: https://nittinchughani.github.io' \
             'https://echo-ai.kingnkc18.workers.dev/api/health' > /tmp/echo-health.json
           node -e "const h=require('/tmp/echo-health.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==false||h.imageGeneration!==false) {throw Error('Worker readiness or activation flags not verified')} console.log('AI and account bindings ready; authentication and image generation disabled.')"
+      - name: Verify unauthenticated account preflight is rejected
+        run: |
+          status=$(curl --silent --show-error -o /tmp/echo-account.json -w '%{http_code}' \
+            -X POST -H 'Origin: https://nittinchughani.github.io' -H 'Content-Type: application/json' \
+            --data '{}' 'https://echo-ai.kingnkc18.workers.dev/api/account')
+          test "$status" = "403"
+          node -e "const h=require('/tmp/echo-account.json'); if(h.code!=='sign_in_required')throw Error('Unexpected account verification response')"

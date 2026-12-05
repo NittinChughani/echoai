@@ -40,3 +40,18 @@ test('Firebase lookup validates a Google user and rejects forged, revoked and de
   assert.equal((await call(jwt({}))).status,403);
  }finally{global.fetch=old;}
 });
+
+test('optional account preflight requires a genuine Google account even before guest enforcement',async()=>{
+ const now=Math.floor(Date.now()/1000),encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ const token=[encode({alg:'RS256',kid:'test'}),encode({aud:'echo-ai-9ce60',iss:'https://securetoken.google.com/echo-ai-9ce60',sub:'test-user',exp:now+3600,iat:now,auth_time:now,firebase:{sign_in_provider:'google.com'}}),'signature'].join('.');
+ const env={ECHO_AUTH_REQUIRED:'0',FIREBASE_PROJECT_ID:'echo-ai-9ce60',FIREBASE_API_KEY:'AIza'+'A'.repeat(35),GUEST_TRIAL:{},CHAT_LIMITER:{limit:async()=>({success:true})},AI:{run:async()=>{throw Error('Unexpected inference');}}};
+ const old=global.fetch;
+ try{
+   assert.equal((await handler.fetch(request('/api/account',{}),env)).status,403);
+   global.fetch=async()=>Response.json({users:[{localId:'test-user',providerUserInfo:[{providerId:'google.com'}],validSince:String(now)}]});
+   const ok=await handler.fetch(request('/api/account',{},{Authorization:'Bearer '+token}),env);
+   assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{verified:true});
+   global.fetch=async()=>Response.json({error:{message:'INVALID_ID_TOKEN'}},{status:400});
+   assert.equal((await handler.fetch(request('/api/account',{},{Authorization:'Bearer '+token}),env)).status,403);
+ }finally{global.fetch=old;}
+});

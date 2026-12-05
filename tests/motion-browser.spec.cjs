@@ -404,3 +404,22 @@ test('Lens and Focus opens empty and accepts attachments directly inside the wor
 });
 
 test('Vazel picker and creative tools are separate, and Home preserves a conversation',async({page})=>{await setup(page,reply);await page.locator('#model-trigger').click();await expect(page.locator('#model-options [data-model]')).toHaveCount(4);await expect(page.locator('#model-options')).not.toContainText(/Qwen|GPT-OSS|Llama|Gemma/i);await page.keyboard.press('Escape');await page.locator('#attachment-menu-trigger').click();await page.locator('#menu-image').click();await expect(page.locator('#creative-label')).toHaveText('Create image');await page.locator('#clear-creative').click();await expect(page.locator('#creative-mode')).toBeHidden();await page.locator('#home-nav').click();await expect(page.locator('#welcome')).toBeVisible();});
+
+test('optional account rollout verifies Google sign-in without restricting guest chat',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const headers={'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'};
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());if(url.hostname==='127.0.0.1')return route.continue();
+  if(url.hostname==='www.gstatic.com'&&url.pathname.endsWith('/firebase-app.js'))return route.fulfill({contentType:'application/javascript',headers,body:'export const initializeApp=cfg=>cfg;'});
+  if(url.hostname==='www.gstatic.com'&&url.pathname.endsWith('/firebase-auth.js'))return route.fulfill({contentType:'application/javascript',headers,body:"export const browserSessionPersistence={},browserPopupRedirectResolver={};export const initializeAuth=()=>({currentUser:null,authStateReady:async()=>{}});export const onAuthStateChanged=()=>{};export class GoogleAuthProvider{};export const signInWithPopup=async()=>({user:{uid:'test-user'}});export const getIdToken=async()=>'mock-firebase-token';export const signOut=async()=>{};"});
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,accountSetupReady:true,visitorsNeedLogin:false,imageGeneration:false},headers});
+  if(url.pathname==='/api/account'){expect(route.request().headers().authorization).toBe('Bearer mock-firebase-token');return route.fulfill({json:{verified:true},headers});}
+  return route.abort();
+ });
+ await page.goto(base);await expect(page.locator('#echo-account')).toHaveText('Sign in');
+ await page.locator('#echo-account').click();await expect(page.locator('#echo-google')).toBeEnabled();await page.locator('#echo-google').click();
+ await expect(page.locator('#echo-account')).toHaveText('Account');await expect(page.locator('#echo-auth-dialog')).toBeHidden();
+ await page.locator('#echo-account').click();await expect(page.locator('#echo-auth-status')).toContainText('verified by ECHO');
+ await page.locator('#echo-signout').click();await expect(page.locator('#echo-account')).toHaveText('Sign in');expect(errors).toEqual([]);
+});
