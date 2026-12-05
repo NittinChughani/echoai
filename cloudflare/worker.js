@@ -152,6 +152,7 @@ const AUTH_REQUIRED = env => env.ECHO_AUTH_REQUIRED === '1';
 const AUTH_READY = env => env.FIREBASE_PROJECT_ID==='echo-ai-9ce60' &&
   /^AIza[A-Za-z0-9_-]{35}$/.test(env.FIREBASE_API_KEY||'') &&
   !!env.GUEST_TRIAL && !!env.CHAT_LIMITER;
+const BACKUP_WRITE_READY=(env,uid)=>AUTH_READY(env)&&(env.ECHO_BACKUP_ENABLED==='1'||(typeof env.ECHO_BACKUP_PILOT_UIDS==='string'&&env.ECHO_BACKUP_PILOT_UIDS.split(',').map(x=>x.trim()).filter(Boolean).slice(0,4).includes(uid)));
 const IMAGE_READY = env => AUTH_REQUIRED(env) && AUTH_READY(env) && env.ECHO_IMAGE_ENABLED === '1' && !!env.AI;
 function signInRequired(origin,message='Continue with Google to unlock the full ECHO experience.') {
   return json({error:message,code:'sign_in_required'},403,origin);
@@ -230,9 +231,22 @@ class GuestTrial {
       const data=await request.json();
       return this.storage.transaction(async tx=>{
         const revision=Number(await tx.get('revision')||0);
-        if(data.action==='get'){const envelope=await tx.get('backup');return Response.json({envelope:envelope||null,revision});}
-        if(data.action==='purge'){await tx.delete('backup');await tx.put('revision',revision+1);await tx.put('closed',true);return Response.json({ok:true,revision:revision+1});}
-        if(data.action==='put'&&await tx.get('closed'))return Response.json({error:'Cloud backup is closed for this account.'},{status:409});
+        const envelope=await tx.get('backup'),closed=await tx.get('closed');
+        if(data.action==='get')return Response.json({envelope:envelope||null,revision,closed:!!closed});
+        // Never silently destroy the only backup before Firebase deletion. The
+        // owner must explicitly delete the snapshot first; then seal the empty store.
+        if(data.action==='prepare-delete'||data.action==='purge'){
+          if(envelope)return Response.json({error:'Delete your cloud snapshot explicitly in ECHO Studio before deleting your account. Export a copy first if needed.',code:'backup_exists'},{status:409});
+          if(!closed){await tx.put('closed',{at:Date.now()});await tx.put('revision',revision+1);}
+          return Response.json({ok:true});
+        }
+        if(data.action==='reopen'){
+          if(!closed)return Response.json({ok:true,revision});
+          const at=typeof closed==='object'?closed.at:0;
+          if(Date.now()-at<300000||data.authTime*1000<=at)return Response.json({error:'Sign in again after five minutes before reopening the empty cloud store.'},{status:409});
+          await tx.delete('closed');await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});
+        }
+        if(data.action==='put'&&closed)return Response.json({error:'Cloud backup is closed for this account. Reopen the empty store after signing in again.'},{status:409});
         if(['put','delete'].includes(data.action)&&data.revision!==revision)return Response.json({error:'Cloud backup changed. Review the latest snapshot before retrying.',revision},{status:409});
         if(data.action==='delete'){await tx.delete('backup');await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
         if(data.action==='put'){await tx.put('backup',data.envelope);await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
@@ -251,20 +265,20 @@ class GuestTrial {
 }
 function validBackupEnvelope(e){const b64=(s,n)=>typeof s==='string'&&s.length>0&&s.length<=n&&s.length%4===0&&!/[^A-Za-z0-9+/]/.test(s.replace(/={1,2}$/,''));return e?.v===1&&b64(e.salt,24)&&e.salt.length===24&&b64(e.iv,16)&&e.iv.length===16&&b64(e.cipher,MAX_BACKUP_CIPHER);}
 async function accountBackup(request,env,origin){
-  if(env.ECHO_BACKUP_ENABLED!=='1')return err('Encrypted backup is not enabled.',503,origin);
   if(request.method!=='POST'||!request.headers.get('content-type')?.includes('application/json'))return err('Expected JSON POST.',415,origin);
   const access=await authorize(request,env,origin,true,true);if(access.error)return access.error;
   try{const limit=await env.CHAT_LIMITER.limit({key:'backup:'+access.user});if(!limit.success)return err('Too many backup requests.',429,origin);
     const reader=request.body?.getReader();if(!reader)return err('Missing backup request.',400,origin);
     const decoder=new TextDecoder();let body='',size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BACKUP_CIPHER+256){await reader.cancel();return err('Backup too large.',413,origin);}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();
     let data;try{data=JSON.parse(body);}catch{return err('Invalid backup JSON.',400,origin);}
-    if(!['get','put','delete','purge'].includes(data?.action))return err('Invalid backup operation.',400,origin);
-    if(data.action==='purge'&&(!Number.isInteger(access.authTime)||Math.floor(Date.now()/1000)-access.authTime>240))return json({error:'Sign out and sign in again before deleting account data.',code:'recent_login_required'},403,origin);
+    if(!['get','put','delete','purge','prepare-delete','reopen'].includes(data?.action))return err('Invalid backup operation.',400,origin);
+    if(['put','reopen'].includes(data.action)&&!BACKUP_WRITE_READY(env,access.user))return err('Encrypted cloud uploads are not enabled for this account.',503,origin);
+    if(['purge','prepare-delete','reopen'].includes(data.action)&&(!Number.isInteger(access.authTime)||Math.floor(Date.now()/1000)-access.authTime>240))return json({error:'Sign out and sign in again before deleting account data.',code:'recent_login_required'},403,origin);
     if(data.action==='put'&&!validBackupEnvelope(data.envelope))return err('Invalid encrypted backup.',400,origin);
     if(['put','delete'].includes(data.action)&&(!Number.isSafeInteger(data.revision)||data.revision<0))return err('A current backup revision is required.',400,origin);
     const stub=env.GUEST_TRIAL.get(env.GUEST_TRIAL.idFromName('backup:v1:'+access.user));
     const envelope=data.action==='put'?{v:1,salt:data.envelope.salt,iv:data.envelope.iv,cipher:data.envelope.cipher}:undefined;
-    const response=await stub.fetch('https://guest.internal/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:data.action,envelope,revision:data.revision})});const result=await response.json();return json(result,response.status,origin);
+    const response=await stub.fetch('https://guest.internal/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:data.action,envelope,revision:data.revision,authTime:access.authTime})});const result=await response.json();return json(result,response.status,origin);
   }catch{return err('Encrypted backup service unavailable.',503,origin);}
 }
 async function generateImage(data,request,env,origin){
@@ -333,7 +347,7 @@ export default {
       } catch {return json({error:'Account verification rate limiter is unavailable.',code:'account_rate_limiter'},503,origin);}
       const access=await authorize(request,env,origin,true,true);
       if(access.error)return access.error;
-      return json({verified:true},200,origin);
+      return json({verified:true,encryptedBackup:BACKUP_WRITE_READY(env,access.user)},200,origin);
     }
     if(pathname==='/api/backup')return accountBackup(request,env,origin);
     const extended=pathname==='/api/advanced-chat', imageTask=pathname==='/api/image', voiceTask=pathname==='/api/transcribe';
