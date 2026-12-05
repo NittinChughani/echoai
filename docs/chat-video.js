@@ -57,7 +57,7 @@
    const logKey=JSON.stringify(state.log||[]);if(log.dataset.key!==logKey){log.dataset.key=logKey;log.replaceChildren(...(state.log||[]).map(x=>node('li','',x)));}
    card.dataset.phase=state.phase;
  }
- function card(message,onRender){
+ function card(message,onRender,onEdit){
    const wrap=node('section','chat-video-card');wrap.dataset.videoId=message.videoId;
    const details=node('details','video-activity');details.open=!!message.videoExpanded;
    details.addEventListener('toggle',()=>{message.videoExpanded=details.open;});
@@ -74,6 +74,7 @@
      const controls=node('div','chat-video-actions');
      if(src){const link=node('a','secondary-btn','Download video');link.href=src;link.download='echo-video.webm';controls.append(link);}
      const render=node('button','secondary-btn',src?'Render again':'Render saved video');render.type='button';render.addEventListener('click',onRender);controls.append(render);
+     if(onEdit){const edit=node('button','secondary-btn','Edit scenes');edit.type='button';edit.addEventListener('click',onEdit);controls.append(edit);}
      const hf=node('button','secondary-btn','HyperFrames source');hf.type='button';hf.title='Export an HTML composition for the HyperFrames CLI';hf.addEventListener('click',()=>download(H.html(plan,E),'index.html','text/html'));controls.append(hf);
      wrap.append(controls);
    }
