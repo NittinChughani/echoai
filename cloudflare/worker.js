@@ -3,6 +3,7 @@
    The site files live on GitHub Pages at https://nittinchughani.github.io/echoai/
    No API credentials are stored in this script. See AUTH_DEPLOYMENT.md.
 */
+const MAX_BACKUP_CIPHER=410000;
 const SITE_ORIGIN = 'https://nittinchughani.github.io';
 // Use standard hosted models, subject to free-tier availability.
 const MAX_BODY_BYTES = 750_000;
@@ -180,7 +181,18 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
 class GuestTrial {
   constructor(state){this.storage=state.storage;}
   async fetch(request){
-    if(request.method!=='POST'||new URL(request.url).pathname!=='/consume')return new Response(null,{status:404});
+    const path=new URL(request.url).pathname;
+    if(request.method!=='POST')return new Response(null,{status:404});
+    if(path==='/backup'){
+      const data=await request.json();
+      return this.storage.transaction(async tx=>{
+        if(data.action==='get'){const envelope=await tx.get('backup');return Response.json({envelope:envelope||null});}
+        if(data.action==='delete'||data.action==='purge'){await tx.delete('backup');if(data.action==='purge')await tx.put('closed',true);return Response.json({ok:true});}
+        if(data.action==='put'){if(await tx.get('closed'))return Response.json({error:'Cloud backup is closed for this account.'},{status:409});await tx.put('backup',data.envelope);return Response.json({ok:true});}
+        return Response.json({error:'Invalid backup operation.'},{status:400});
+      });
+    }
+    if(path!=='/consume')return new Response(null,{status:404});
     const ok=await this.storage.transaction(async tx=>{
       const now=Date.now(), trial=await tx.get('trial')||{start:now,count:0};
       if(now-trial.start>=15*60*1000||trial.count>=10)return false;
@@ -189,6 +201,22 @@ class GuestTrial {
     });
     return new Response(null,{status:ok?204:403});
   }
+}
+function validBackupEnvelope(e){const b64=(s,n)=>typeof s==='string'&&s.length>0&&s.length<=n&&s.length%4===0&&!/[^A-Za-z0-9+/]/.test(s.replace(/={1,2}$/,''));return e?.v===1&&b64(e.salt,24)&&e.salt.length===24&&b64(e.iv,16)&&e.iv.length===16&&b64(e.cipher,MAX_BACKUP_CIPHER);}
+async function accountBackup(request,env,origin){
+  if(env.ECHO_BACKUP_ENABLED!=='1')return err('Encrypted backup is not enabled.',503,origin);
+  if(request.method!=='POST'||!request.headers.get('content-type')?.includes('application/json'))return err('Expected JSON POST.',415,origin);
+  const access=await authorize(request,env,origin,true,true);if(access.error)return access.error;
+  try{const limit=await env.CHAT_LIMITER.limit({key:'backup:'+access.user});if(!limit.success)return err('Too many backup requests.',429,origin);
+    const reader=request.body?.getReader();if(!reader)return err('Missing backup request.',400,origin);
+    const decoder=new TextDecoder();let body='',size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BACKUP_CIPHER+256){await reader.cancel();return err('Backup too large.',413,origin);}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();
+    let data;try{data=JSON.parse(body);}catch{return err('Invalid backup JSON.',400,origin);}
+    if(!['get','put','delete','purge'].includes(data?.action))return err('Invalid backup operation.',400,origin);
+    if(data.action==='put'&&!validBackupEnvelope(data.envelope))return err('Invalid encrypted backup.',400,origin);
+    const stub=env.GUEST_TRIAL.get(env.GUEST_TRIAL.idFromName('backup:v1:'+access.user));
+    const envelope=data.action==='put'?{v:1,salt:data.envelope.salt,iv:data.envelope.iv,cipher:data.envelope.cipher}:undefined;
+    const response=await stub.fetch('https://guest.internal/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:data.action,envelope})});const result=await response.json();return json(result,response.status,origin);
+  }catch{return err('Encrypted backup service unavailable.',503,origin);}
 }
 async function generateImage(data,request,env,origin){
   if(!IMAGE_READY(env))return err('Image generation is not enabled on this deployment yet.',503,origin);
@@ -240,11 +268,11 @@ export default {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
     if (request.method === 'OPTIONS') {
-      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account' && pathname !== '/api/transcribe') return err('Not found.', 404, origin);
+      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account' && pathname !== '/api/transcribe' && pathname !== '/api/backup') return err('Not found.', 404, origin);
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
-      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function' && (!AUTH_REQUIRED(env)||AUTH_READY(env)), accountSetupReady:AUTH_READY(env), imageGeneration:IMAGE_READY(env), visitorsNeedLogin:AUTH_REQUIRED(env), vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
+      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function' && (!AUTH_REQUIRED(env)||AUTH_READY(env)), accountSetupReady:AUTH_READY(env), encryptedBackup:env.ECHO_BACKUP_ENABLED==='1'&&AUTH_READY(env), imageGeneration:IMAGE_READY(env), visitorsNeedLogin:AUTH_REQUIRED(env), vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
     }
     // Safe preflight: account verification only, no inference or guest consumption.
     if(pathname==='/api/account'){
@@ -258,6 +286,7 @@ export default {
       if(access.error)return access.error;
       return json({verified:true},200,origin);
     }
+    if(pathname==='/api/backup')return accountBackup(request,env,origin);
     const extended=pathname==='/api/advanced-chat', imageTask=pathname==='/api/image', voiceTask=pathname==='/api/transcribe';
     if (pathname !== '/api/chat' && !extended && !imageTask && !voiceTask) return err('Not found.', 404, origin);
     if (request.method !== 'POST') return err('Only POST is supported.', 405, origin);

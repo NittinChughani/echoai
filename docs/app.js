@@ -1035,7 +1035,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
         if(!res.ok)throw Error('Health check failed');
         const status=await res.json();
-        window.EchoAuth?.updateRequired(status.visitorsNeedLogin,status.accountSetupReady);
+        window.EchoAuth?.updateRequired(status.visitorsNeedLogin,status.accountSetupReady);window.EchoPlus?.backupReady(status.encryptedBackup===true);
         if(status.ready)workspace.setVision(status.vision===true);
         if(version!==healthVersion||generating)return;
         if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');
@@ -1111,7 +1111,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   workspace.bind({toast:showToast,change:updateSend,isGenerating:()=>generating,getPrompt:()=>els.input.value,prompt:value=>{els.input.value=value;resizeInput();updateSend();els.input.focus();}});
   load();bind();
-  window.EchoPlus?.bind({chats:()=>chats,active:activeChat,temporary:()=>temporaryMode,busy:()=>generating||workspace.isBusy(),open:openChat,fresh:startNewChat,persist,render:renderAll,folder:moveFolder,delete:deleteChat,toast:showToast,prompt:value=>{if(generating)return;els.input.value=value.slice(0,els.input.maxLength);resizeInput();updateSend();els.input.focus();},copy:copyText});
+  window.EchoPlus?.bind({importBackup:data=>{if(generating||workspace.isBusy()||temporaryMode)throw Error('Close temporary chat and finish the current operation first.');const incoming=data.chats.map(c=>({id:uid(),title:c.title,updated:Date.now(),titleSource:'manual',titleAttempted:true,pinned:false,folder:c.folder,projectId:null,messages:c.messages.map(m=>({...m,status:'done'}))}));if(chats.length+incoming.length>MAX_CHATS)throw Error('Not enough local chat slots. Export or delete existing conversations before restoring.');const next=[...incoming,...chats];const encoded=JSON.stringify(next.map(c=>({...c,messages:c.messages.filter(m=>m.status==='done'||m.role==='user').map(m=>({role:m.role,content:m.content,status:m.status,...(m.actualMode?{actualMode:m.actualMode,requestedMode:m.requestedMode}:{}),...(m.versions?{versions:m.versions,versionIndex:m.versionIndex}:{}),...(m.fileNames?{fileNames:m.fileNames}:{}),...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan}:{}),...(m.imageMode?{imageMode:true,imageSettings:m.imageSettings}:{}),...(m.videoMode?{videoMode:true}:{}),...(m.imageId?{imageId:m.imageId}:{}),...(m.highlighted?{highlighted:true}:{})}))})));localStorage.setItem(DATA_KEY,encoded);chats=next;renderAll();},chats:()=>chats,active:activeChat,temporary:()=>temporaryMode,busy:()=>generating||workspace.isBusy(),open:openChat,fresh:startNewChat,persist,render:renderAll,folder:moveFolder,delete:deleteChat,toast:showToast,prompt:value=>{if(generating)return;els.input.value=value.slice(0,els.input.maxLength);resizeInput();updateSend();els.input.focus();},copy:copyText});
   const applyAccount=()=>{if(recognition?.session&&recognition.session!==window.EchoAuth?.voiceSession())recognition.abort();if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();} };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
   renderAll();resizeInput();void checkHealth();
 })();
