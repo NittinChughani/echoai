@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=vazel-1">
+  <link rel="stylesheet" href="./styles.css?v=vazel-2">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <script src="./config.js"></script>
   <script defer src="./motion.js?v=resonance-3"></script>
@@ -24,7 +24,8 @@
   <script defer src="./video-recovery.js?v=3"></script>
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=2"></script>
-  <script defer src="./app.js?v=vazel-1"></script>
+  <script defer src="./auth.js?v=1"></script>
+  <script defer src="./app.js?v=vazel-2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -88,7 +89,7 @@
           <button class="icon-btn hamburger" id="open-sidebar" aria-label="Open sidebar" title="Expand sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#i-panel-open"/></svg></button>
           <button class="topbar-crumb echo-home" id="home-nav" type="button">Home</button><svg class="crumb-arrow"><use href="#i-chev"/></svg><span class="topbar-page" id="current-title">New conversation</span>
         </div>
-        <div class="topbar-actions">
+        <div class="topbar-actions"><button type="button" id="echo-account" class="echo-account" hidden>Sign in</button>
           <button type="button" class="presence-pill" id="service-status" data-state="checking" title="View service status"><span class="presence-light" aria-hidden="true"></span><span id="presence-label" role="status">Connecting…</span></button>
           <button type="button" class="appearance-switch" id="theme-toggle" role="switch" aria-checked="true" title="Switch between Dark and Light mode" aria-label="Dark mode"><svg class="appearance-sun" aria-hidden="true"><use href="#i-sun"/></svg><span class="appearance-thumb" aria-hidden="true"></span><svg class="appearance-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
           <button type="button" class="icon-btn" id="top-palette" title="Command palette (Ctrl or Cmd + K)" aria-label="Open command palette"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></button>
@@ -169,7 +170,7 @@
               <div class="composer-right"><button type="button" id="voice-input" class="icon-btn" aria-label="Dictate prompt" title="Dictate prompt"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><span class="enter-hint">↵ to send</span><button class="send-button" id="send-button" aria-label="Send message" disabled><svg><use href="#i-send"/></svg></button><button class="stop-button" id="stop-button" aria-label="Stop response" hidden><svg><use href="#i-stop"/></svg></button></div>
             </div>
           </div>
-          <div class="below-composer"><span>ECHO can make mistakes. Check important information.</span><span>No account required · Local chat history</span></div>
+          <div class="below-composer"><span>ECHO can make mistakes. Check important information.</span><span>Free access · Local chat history</span></div>
         </div>
       </div>
     </main>
@@ -221,5 +222,10 @@
   <dialog id="palette-dialog" class="file-dialog studio-dialog palette-dialog" aria-labelledby="palette-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="palette-title">Command palette</h2></div><form method="dialog"><button class="file-close" aria-label="Close command palette">×</button></form></div><input id="palette-search" type="search" placeholder="Find a chat or command…" aria-label="Search commands" autocomplete="off"><div id="palette-results" class="studio-list"></div></dialog>
   <dialog id="status-dialog" class="file-dialog studio-dialog" aria-labelledby="status-title"><div class="file-dialog-head"><div><span class="file-kicker">SERVICE STATUS</span><h2 id="status-title">Connection</h2><p id="status-description"></p></div><form method="dialog"><button class="file-close" aria-label="Close service status">×</button></form></div><div class="status-information"><strong id="status-current"></strong><p>A reachable gateway does not guarantee model availability. ECHO uses a shared free AI allowance; temporary failures and provider limits are possible.</p><p>Recovery retries are bounded, your question stays in the conversation, and partial answers are preserved.</p></div><button type="button" class="secondary-btn" id="refresh-status">Check connection</button></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="echo-auth-dialog" class="file-dialog studio-dialog" aria-labelledby="echo-auth-title">
+    <div class="file-dialog-head"><div><span class="file-kicker">ECHO ACCOUNT</span><h2 id="echo-auth-title">Continue with Google</h2><p id="echo-auth-note">Unlock the full ECHO experience. No subscription required.</p></div><form method="dialog"><button class="file-close" aria-label="Close account dialog">×</button></form></div>
+    <p id="echo-auth-status" role="status"></p><div class="source-footer"><button type="button" id="echo-google" class="primary-btn">Continue with Google</button><button type="button" id="echo-signout" class="secondary-btn" hidden>Sign out</button></div>
+    <small>Free AI provider limits still apply. Your existing conversations stay on this browser; they are not synced to your account.</small>
+  </dialog>
 </body>
 </html>

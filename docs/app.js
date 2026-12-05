@@ -297,7 +297,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     });
     if(edited!==undefined){
       if(message.role!=='user'||message.fileNames?.length)return showToast('For a file-based edit, reattach the files in a new chat.');
-      messages[messages.length-1]={role:'user',content:edited,status:'done',...(message.videoMode?{videoMode:true}:{})};
+      messages[messages.length-1]={role:'user',content:edited,status:'done',...(message.videoMode?{videoMode:true}:{}),...(message.imageMode?{imageMode:true}:{})};
     }
     const chat={id:uid(),title:(edited!==undefined?'Edit · ':'Branch · ')+original.title.slice(0,85),updated:Date.now(),messages,pinned:false,titleSource:'branch',titleAttempted:true};
     addSavedChat(chat);activeId=chat.id;workspace.switchChat(chat.id);els.input.value='';resizeInput();persist();renderAll();
@@ -699,12 +699,13 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         stream:true,max_tokens:attemptMode==='quick'?850:1100
       };
       const response=await fetch(endpoint,{
-        method:'POST',headers:{'content-type':'application/json'},
+        method:'POST',headers:useCloudflare?await (window.EchoAuth?.headers()||{'content-type':'application/json'}):{'content-type':'application/json'},
         body:JSON.stringify(payload),signal:attemptController.signal
       });
       if(!response.ok){
         const data=await response.json().catch(()=>({}));
         const detail=typeof data.error==='string'?data.error:data.error?.message;
+        if(data.code==='sign_in_required'){window.EchoAuth?.open(detail);throw new ChatFailure(detail||'Sign in to continue.',false,'access');}
         if(advancedMode&&response.status===404)throw new ChatFailure('Vazel 1 Pro and Developer require the updated Cloudflare Worker. Please ask the site owner to deploy it.');
         if(attemptMode==='developer'&&packet?.image&&response.status===400&&/invalid advanced chat request|remove images/i.test(detail||''))throw new ChatFailure('Developer image analysis requires the updated Cloudflare Worker. Please ask the site owner to deploy it.');
         const failure=classifyChatFailure(response.status,detail);
@@ -753,7 +754,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const packet=chat.messages.at(-1)?.filePacket;
     const requestedMode=packet?.image?(model==='developer'?'developer':'balanced'):model==='video'?'balanced':model;
     const preference=instructions;
-    const allowFallback=useCloudflare&&autoFallback&&!packet?.image;
+    const allowFallback=useCloudflare&&autoFallback&&!packet?.image&&!window.EchoAuth?.guest();
     const extended=['advanced','developer'].includes(requestedMode),effort=extended&&requestedMode==='advanced'?reasoningEffort:'medium';
     const deadline=Date.now()+(extended?300000:TOTAL_RESPONSE_MS);
     const target={role:'assistant',content:'',status:'loading',requestedMode,sources:packet?.sources||[],...(packet?.image?{progress:'Analyzing selected image with '+MODE_LABEL[requestedMode]+'…'}:extended?{progress:requestedMode==='advanced'?'Reasoning · '+effort+' effort…':'Preparing a technical response…'}:{})};
@@ -821,6 +822,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   async function requestVideo(chat,existing=null,reuse=null){
     if(generating)return;
+    if(window.EchoAuth?.guest()){window.EchoAuth.open();return;}
     const user=reuse?chat.messages.slice(0,chat.messages.indexOf(reuse)).reverse().find(m=>m.role==='user'):chat.messages.at(-1);
     if(!user||user.role!=='user')return;
     let settings;try{settings=existing?window.EchoVideo.options(existing):video.options(user.content);}catch(e){showToast(e.message);return;}
@@ -834,8 +836,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     renderAll(true);
     try{
       const output=await video.run({brief:user.content,settings,existing,signal,request:async(payload,requestSignal,activity)=>{
-        const response=await fetch(apiUrl('/api/chat'),{method:'POST',headers:{'content-type':'application/json'},cache:'no-store',body:JSON.stringify(payload),signal:requestSignal});activity();
-        if(!response.ok){const error=await response.json().catch(()=>({}));throw window.EchoVideoRecovery.http(response.status,error.error,response.headers.get('Retry-After'));}
+        const response=await fetch(apiUrl('/api/chat'),{method:'POST',headers:await (window.EchoAuth?.headers()||{'content-type':'application/json'}),cache:'no-store',body:JSON.stringify(payload),signal:requestSignal});activity();
+        if(!response.ok){const error=await response.json().catch(()=>({}));if(error.code==='sign_in_required')window.EchoAuth?.open(error.error);throw window.EchoVideoRecovery.http(response.status,error.error,response.headers.get('Retry-After'));}
         if((response.headers.get('content-type')||'').includes('text/event-stream')){await response.body?.cancel().catch(()=>{});throw new window.EchoVideoRecovery.Failure('The owner must deploy the updated ECHO Cloudflare Worker to enable structured video generation.','access');}
         const data=await response.json();activity();if(data.videoPlan!==true)throw new window.EchoVideoRecovery.Failure('The owner must deploy the updated ECHO Cloudflare Worker to enable structured video generation.','access');return data.response;
       },onState:state=>{
@@ -854,7 +856,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if(titleController){titleController.abort();titleController=null;}
   }
   async function refineTitle(chat){
-    if(!useCloudflare||!isValidApi||generating||!chats.includes(chat)||activeId!==chat.id||chat.titleSource!=='local'||chat.titleAttempted)return;
+    if(window.EchoAuth?.guest()||!useCloudflare||!isValidApi||generating||!chats.includes(chat)||activeId!==chat.id||chat.titleSource!=='local'||chat.titleAttempted)return;
     const first=chat.messages.find(m=>m.role==='user'),answer=chat.messages.at(-1);
     if(!first||chat.messages.filter(m=>m.role==='user').length!==1||answer?.role!=='assistant'||answer.status!=='done'||answer.interrupted||!answer.content)return;
     chat.titleAttempted=true;persist();
@@ -862,7 +864,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const ctl=new AbortController();titleController=ctl;
     const timeout=setTimeout(()=>ctl.abort(),10000),original=chat.title;
     try{
-      const response=await fetch(apiUrl('/api/chat'),{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(titles.request(first.content,first.fileNames?.length?'':answer.content)),signal:ctl.signal});
+      const response=await fetch(apiUrl('/api/chat'),{method:'POST',cache:'no-store',headers:await (window.EchoAuth?.headers()||{'content-type':'application/json'}),body:JSON.stringify(titles.request(first.content,first.fileNames?.length?'':answer.content)),signal:ctl.signal});
       if(!response.ok)return;
       let raw='';
       if((response.headers.get('content-type')||'').includes('text/event-stream'))await readStream(response,chunk=>{raw+=chunk;if(raw.length>300){ctl.abort();throw Error('Title exceeds limit');}});
@@ -884,12 +886,13 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   async function requestImage(chat){
     if(generating)return;
     const user=chat.messages.at(-1);if(user?.role!=='user')return;
+    if(window.EchoAuth?.guest()){window.EchoAuth.open();return;}
     generating=true;controller=new AbortController();const my=controller;
     const target={role:'assistant',imageId:uid(),actualMode:'image',requestedMode:'image',status:'loading',content:'',progress:'Creating image…'};
     chat.messages.push(target);renderAll(true);
     try{
-      const response=await fetch(apiUrl('/api/image'),{method:'POST',headers:{'content-type':'application/json'},cache:'no-store',body:JSON.stringify({prompt:user.content}),signal:my.signal});
-      if(!response.ok){const error=await response.json().catch(()=>({}));throw Error(error.error||'Image generation is not available.');}
+      const response=await fetch(apiUrl('/api/image'),{method:'POST',headers:await (window.EchoAuth?.headers()||{'content-type':'application/json'}),cache:'no-store',body:JSON.stringify({prompt:user.content}),signal:my.signal});
+      if(!response.ok){const error=await response.json().catch(()=>({}));if(error.code==='sign_in_required')window.EchoAuth?.open(error.error);throw Error(error.error||'Image generation is not available.');}
       if(!/^image\/jpeg(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('Image generation requires the updated Worker.');
       const blob=await response.blob();if(blob.size>8*1024*1024||!blob.size)throw Error('Invalid image output.');
       if(controller!==my)return;
@@ -915,6 +918,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function send() {
     if (generating || workspace.isBusy()) return;
     if(recognition){recognition.stop();return;}
+    if(window.EchoAuth?.guest()&&(model!=='quick'||workspace.hasFiles())){window.EchoAuth.open();return;}
     if(['video','image'].includes(model)&&workspace.hasFiles()){showToast('Creative tools currently use text briefs. Clear attachments or switch to chat.');return;}
     const value = els.input.value.trim() || (workspace.hasFiles()?'Explain the selected material.':'');
     if(model==='video'){try{video.options(value);}catch(e){showToast(e.message);return;}if(!window.VideoEncoder||!window.VideoFrame){showToast('Video rendering requires a compatible browser with WebCodecs.');return;}if(value.length>1800){showToast('Video briefs are limited to 1,800 characters.');return;}}
@@ -966,6 +970,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
         if(!res.ok)throw Error('Health check failed');
         const status=await res.json();
+        window.EchoAuth?.updateRequired(status.visitorsNeedLogin);
         if(status.ready)workspace.setVision(status.vision===true);
         if(version!==healthVersion||generating)return;
         if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');
@@ -1007,7 +1012,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.input.addEventListener('keydown',e=>{
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {e.preventDefault();send();}
     });
-    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){model=els.model.value;if(!['image','video'].includes(model))lastChatModel=model;syncModelPicker();updateSend();persist();}});
+    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){if(window.EchoAuth?.guest()&&els.model.value!=='quick'){els.model.value=model;window.EchoAuth.open();return;}model=els.model.value;if(!['image','video'].includes(model))lastChatModel=model;syncModelPicker();updateSend();persist();}});
     $('reasoning-effort').addEventListener('change',()=>{const value=$('reasoning-effort').value;if(['low','medium','high'].includes(value)){reasoningEffort=value;persist();}});
     bindModelPicker();
     window.addEventListener('online',()=>{if(!generating)void checkHealth();});
@@ -1036,5 +1041,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     });
   }
   workspace.bind({toast:showToast,change:updateSend,isGenerating:()=>generating,getPrompt:()=>els.input.value,prompt:value=>{els.input.value=value;resizeInput();updateSend();els.input.focus();}});
-  load();bind();renderAll();resizeInput();void checkHealth();
+  load();bind();
+  const applyAccount=()=>{if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();} };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
+  renderAll();resizeInput();void checkHealth();
 })();
