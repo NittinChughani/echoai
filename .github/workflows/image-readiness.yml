@@ -1,0 +1,30 @@
+name: ECHO image provider readiness
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/image-provider-probe.cjs', '.github/workflows/image-readiness.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: echo-image-provider-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'NittinChughani/echoai' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate fail-closed image handling
+        run: node --test tests/auth-worker.test.cjs
+      - name: Fixed benign provider compatibility probe
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/image-provider-probe.cjs
