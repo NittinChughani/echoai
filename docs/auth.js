@@ -1,16 +1,16 @@
-/* Google OAuth via a dedicated ECHO Supabase project. No service keys in browser. */
+/* ECHO Firebase Authentication: public web configuration only. */
 (()=>{
  'use strict';
- const $=id=>document.getElementById(id),cfg=window.ECHO_CONFIG||{};
- const configured=/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.SUPABASE_URL||'')&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg.SUPABASE_PUBLISHABLE_KEY||'');
- let client=null,session=null,required=configured,ready=false;
- let initialization=Promise.resolve();
+ const $=id=>document.getElementById(id),cfg=window.ECHO_CONFIG?.FIREBASE;
+ let client=null,sdk=null,user=null,required=false,ready=false,busy=false,initialization=null;
+ const configured=!!cfg?.apiKey&&cfg.projectId==='echo-ai-9ce60'&&cfg.authDomain===cfg.projectId+'.firebaseapp.com';
  function paint(){
    $('echo-account').hidden=!required;
-   $('echo-account').textContent=session?'Account':'Sign in';
-   $('echo-google').hidden=!!session;$('echo-google').disabled=!ready;
-   $('echo-signout').hidden=!session;
-   $('echo-auth-status').textContent=session?'Signed in with Google.':ready?'Free access · Google sign-in required after the guest trial.':'Account sign-in is not configured or temporarily unavailable.';
+   $('echo-account').textContent=user?'Account':'Sign in';
+   $('echo-auth-title').textContent=user?'Your ECHO account':'Continue with Google';
+   $('echo-google').hidden=!!user;$('echo-google').disabled=!ready||busy;
+   for(const id of ['echo-signout','echo-delete-account']){$(id).hidden=!user;$(id).disabled=busy;}
+   $('echo-auth-status').textContent=user?'Signed in with Google.':ready?'Free access · Google sign-in required after the guest trial.':'Account sign-in is loading or temporarily unavailable.';
  }
  function changed(){paint();window.dispatchEvent(new Event('echo-auth-change'));}
  function open(message){
@@ -20,33 +20,53 @@
  async function init(){
    if(!configured){paint();return;}
    try{
-     // Pin the reviewed SDK release; load only when the owner configures ECHO Auth.
-     await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0';s.onload=resolve;s.onerror=reject;document.head.append(s);});
-     client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY,{auth:{flowType:'pkce',storageKey:'echo-auth-v1',storage:sessionStorage,autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
-     const result=await client.auth.getSession();session=result.data?.session||null;ready=true;
-     client.auth.onAuthStateChange((_event,next)=>{session=next;changed();});
-   }catch{session=null;ready=false;}finally{changed();}
+     const [app,auth]=await Promise.all([
+       import('https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js'),
+       import('https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js')
+     ]);
+     sdk=auth;client=sdk.initializeAuth(app.initializeApp(cfg),{persistence:sdk.browserSessionPersistence,popupRedirectResolver:sdk.browserPopupRedirectResolver});
+     await client.authStateReady();
+     user=client.currentUser;ready=true;
+     sdk.onAuthStateChanged(client,next=>{user=next;changed();});
+   }catch{user=null;ready=false;}finally{changed();}
  }
- $('echo-account').addEventListener('click',()=>open(session?'Manage your ECHO account.':'Sign in to unlock all ECHO features.'));
+ function start(){if(!initialization)initialization=init();return initialization;}
+ $('echo-account').addEventListener('click',()=>open(user?'Manage your ECHO account.':'Sign in to unlock all ECHO features.'));
  $('echo-google').addEventListener('click',async()=>{
-   if(!client||!ready)return;
-   $('echo-google').disabled=true;
-   try{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)throw error;}
-   catch{$('echo-auth-status').textContent='Google sign-in could not start. Please try again.';$('echo-google').disabled=false;}
+   if(!client||!ready||busy)return;
+   busy=true;paint();
+   try{const result=await sdk.signInWithPopup(client,new sdk.GoogleAuthProvider());user=result.user;changed();$('echo-auth-dialog').close();}
+   catch(e){$('echo-auth-status').textContent=e?.code==='auth/popup-blocked'?'Allow popups for ECHO, then retry.':'Google sign-in could not complete. Please try again.';}
+   finally{busy=false;$('echo-google').disabled=!ready;}
  });
  $('echo-signout').addEventListener('click',async()=>{
-   if(!client)return;
-   const {error}=await client.auth.signOut({scope:'local'});
-   if(error){$('echo-auth-status').textContent='Sign-out failed. Please try again.';return;}
-   session=null;changed();$('echo-auth-dialog').close();
+   if(!client||busy)return;busy=true;paint();
+   try{await sdk.signOut(client);user=null;changed();$('echo-auth-dialog').close();}
+   catch{$('echo-auth-status').textContent='Sign-out failed. Please try again.';}
+   finally{busy=false;for(const id of ['echo-signout','echo-delete-account'])$(id).disabled=false;}
  });
- initialization=init();
+ $('echo-delete-account').addEventListener('click',async()=>{
+   if(!client||!user||busy)return;
+   if(!window.confirm('Delete your ECHO account permanently? Your browser-local conversations and Google account will not be deleted. You can separately delete local chats.'))return;
+   busy=true;paint();
+   try{
+     const current=user;
+     await sdk.reauthenticateWithPopup(current,new sdk.GoogleAuthProvider());
+     await sdk.deleteUser(current);user=null;changed();
+     $('echo-auth-status').textContent='ECHO account deleted. Local conversations remain on this browser.';
+   }catch{$('echo-auth-status').textContent='Account deletion did not complete. Please try again.';}
+   finally{busy=false;for(const id of ['echo-signout','echo-delete-account'])$(id).disabled=false;$('echo-google').disabled=!ready;}
+ });
  window.EchoAuth=Object.freeze({
-   required:()=>required, signedIn:()=>!!session, guest:()=>required&&!session,
-   updateRequired:value=>{if(value===true&&!required){required=true;changed();}},
+   required:()=>required,signedIn:()=>!!user,guest:()=>required&&!user,
+   updateRequired:value=>{if(value===true&&!required){required=true;changed();void start();}},
    open,
-   async headers(){await initialization;const headers={'content-type':'application/json'};
-     if(client){const {data}=await client.auth.getSession();if(data?.session?.access_token)headers.Authorization='Bearer '+data.session.access_token;}
-     return headers;}
+   async headers(){
+     if(required)await start();
+     const headers={'content-type':'application/json'};
+     if(user)headers.Authorization='Bearer '+await sdk.getIdToken(user);
+     return headers;
+   }
  });
+ paint();
 })();

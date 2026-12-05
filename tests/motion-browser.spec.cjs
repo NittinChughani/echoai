@@ -131,7 +131,7 @@ test('temporary transport failure recovers with no duplicate user messages',asyn
  await expect(page.locator('.recovery-progress')).toContainText('Reconnecting',{timeout:8000});
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!',{timeout:22000});
  await expect(page.locator('.message.user')).toHaveCount(1);
- await expect(page.locator('.reply-mode')).toContainText('Balanced · fallback');
+ await expect(page.locator('.reply-mode')).toContainText('Vazel 1 · fallback');
  expect(modes).toEqual(['quick','quick','balanced']);expect(errors).toEqual([]);
 });
 test('mobile model popover fits viewport',async({page})=>{

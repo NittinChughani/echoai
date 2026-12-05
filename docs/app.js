@@ -705,7 +705,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if(!response.ok){
         const data=await response.json().catch(()=>({}));
         const detail=typeof data.error==='string'?data.error:data.error?.message;
-        if(data.code==='sign_in_required'){window.EchoAuth?.open(detail);throw new ChatFailure(detail||'Sign in to continue.',false,'access');}
+        if(data.code==='sign_in_required'){window.EchoAuth?.updateRequired(true);window.EchoAuth?.open(detail);throw new ChatFailure(detail||'Sign in to continue.',false,'access');}
         if(advancedMode&&response.status===404)throw new ChatFailure('Vazel 1 Pro and Developer require the updated Cloudflare Worker. Please ask the site owner to deploy it.');
         if(attemptMode==='developer'&&packet?.image&&response.status===400&&/invalid advanced chat request|remove images/i.test(detail||''))throw new ChatFailure('Developer image analysis requires the updated Cloudflare Worker. Please ask the site owner to deploy it.');
         const failure=classifyChatFailure(response.status,detail);

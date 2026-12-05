@@ -14,8 +14,29 @@ test('auth-required deployment with missing bindings fails closed',async()=>{
  let calls=0;const res=await handler.fetch(request('/api/chat',payload),{ECHO_AUTH_REQUIRED:'1',AI:{run:async()=>{calls++;}}});assert.equal(res.status,503);assert.equal(calls,0);
 });
 test('guest creative and advanced requests do not trigger inference',async()=>{
- let calls=0;const env={ECHO_AUTH_REQUIRED:'1',ECHO_IMAGE_ENABLED:'1',SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',GUEST_TRIAL:{},CHAT_LIMITER:{},AI:{run:async()=>{calls++;}}};
+ let calls=0;const env={ECHO_AUTH_REQUIRED:'1',ECHO_IMAGE_ENABLED:'1',FIREBASE_PROJECT_ID:'echo-ai-9ce60',FIREBASE_API_KEY:'AIza'+'A'.repeat(35),GUEST_TRIAL:{},CHAT_LIMITER:{},AI:{run:async()=>{calls++;}}};
  const image=await handler.fetch(request('/api/image',{prompt:'A landscape'}),env);assert.equal(image.status,403);assert.equal((await image.json()).code,'sign_in_required');
  const chat=await handler.fetch(request('/api/chat',{...payload,mode:'balanced'}),env);assert.equal(chat.status,403);assert.equal(calls,0);
 });
 test('image generation cannot accidentally activate in a legacy deployment',async()=>{let calls=0;const res=await handler.fetch(request('/api/image',{prompt:'A landscape'}),{ECHO_IMAGE_ENABLED:'1',AI:{run:async()=>{calls++;}}});assert.equal(res.status,503);assert.equal(calls,0);});
+
+test('Firebase lookup validates a Google user and rejects forged, revoked and deleted accounts',async()=>{
+ const now=Math.floor(Date.now()/1000),encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ const jwt=overrides=>[encode({alg:'RS256',kid:'test'}),encode({aud:'echo-ai-9ce60',iss:'https://securetoken.google.com/echo-ai-9ce60',sub:'test-user',exp:now+3600,iat:now,auth_time:now,firebase:{sign_in_provider:'google.com'},...overrides}), 'signature'].join('.');
+ const env={ECHO_AUTH_REQUIRED:'1',FIREBASE_PROJECT_ID:'echo-ai-9ce60',FIREBASE_API_KEY:'AIza'+'A'.repeat(35),GUEST_TRIAL:{},CHAT_LIMITER:{limit:async()=>({success:true})},AI:{run:async()=>({response:'OK'})}};
+ const old=global.fetch;let lookups=0;
+ try{
+  const call=token=>handler.fetch(request('/api/chat',{...payload,mode:'balanced'},{Authorization:'Bearer '+token}),env);
+  global.fetch=async(url,opts)=>{lookups++;assert.match(url,/^https:\/\/identitytoolkit\.googleapis\.com\/v1\/accounts:lookup\?key=/);assert.equal(JSON.parse(opts.body).idToken,jwt({}));return Response.json({users:[{localId:'test-user',providerUserInfo:[{providerId:'google.com'}],validSince:String(now)}]});};
+  assert.equal((await call(jwt({}))).status,200);
+  assert.equal((await call(jwt({aud:'other-project'}))).status,403);
+  assert.equal((await call(jwt({exp:now-1}))).status,403);
+  assert.equal(lookups,1);
+  global.fetch=async()=>Response.json({error:{message:'INVALID_ID_TOKEN'}},{status:400});
+  assert.equal((await call(jwt({}))).status,403);
+  global.fetch=async()=>Response.json({users:[{localId:'test-user',providerUserInfo:[{providerId:'google.com'}],validSince:String(now+1)}]});
+  assert.equal((await call(jwt({}))).status,403);
+  global.fetch=async()=>Response.json({users:[]});
+  assert.equal((await call(jwt({}))).status,403);
+ }finally{global.fetch=old;}
+});

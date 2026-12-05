@@ -1,11 +1,20 @@
 # ECHO account and creative upgrade — owner setup
 
-This branch does not enable billing or deploy anything. Keep the Workers account on the **Free** plan, and do not enable paid AI Gateway credits, paid APIs, or automatic billing. Provider limits cannot be removed by signing in.
+ECHO uses Firebase Authentication on Spark, GitHub Pages, and Cloudflare Workers Free. No paid services are required. Do not enable Blaze, paid AI Gateway credits, paid APIs or automatic billing.
 
-1. Create a dedicated **free** Supabase project for ECHO (do not reuse GearEx). Configure Google OAuth in Google Cloud and Supabase Auth. Add the Supabase callback URL to Google, and add the exact ECHO website redirect URL to Supabase. Use a dedicated trusted origin for production if possible: GitHub Pages project sites under the same username share an origin and therefore browser storage access. Review all same-origin scripts before using account tokens. Never put Google client secrets, service-role or secret keys in public files.
-2. Set ECHO's project URL and publishable key in docs/config.js (these are public). Google OAuth credentials belong in Supabase's Google provider configuration. The browser uses PKCE and sessionStorage; sign-in may need to be repeated in a new tab. Chats remain browser-local and are not separated by account.
-3. Deploy the updated cloudflare/worker.js with AI, a SQLite Durable Object binding GUEST_TRIAL for class GuestTrial (create a new SQLite class migration) and mandatory rate-limiting binding CHAT_LIMITER. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the dedicated project values. Set ECHO_AUTH_REQUIRED=1. Missing bindings fail closed after this flag is enabled. The guest counter uses Cloudflare's trusted ingress IP; ten requests or fifteen minutes from first request, whichever comes first, with no automatic reset. Shared networks may hit the same cap; it is not a unique-person guarantee. Authenticated access does not have the guest cap but is rate limited and subject to provider quotas.
-4. Test actual Google sign-in, session expiry, sign-out, guest expiry, cross-origin and invalid-token requests before publishing. Set ECHO_IMAGE_ENABLED=1 only after verifying image output, moderation and free-tier limits on a staging deployment. FLUX uses four steps and returns a JPEG; the app has a bounded page-session cache. Prompt screening is not a guarantee of safe image output; test moderation thoroughly before public access. No image-to-image or image aspect controls are included.
-5. Voice dictation uses the browser's speech recognition service (browser/language support varies); users review text before sending. Whisper fallback, persistent image storage and self-service account deletion are not included in this branch. Account deletion must be handled via the dedicated Supabase project until a verified deletion flow is implemented.
+## Firebase
+The public web config for project `echo-ai-9ce60` is in docs/config.js. In Firebase Console verify Spark, Google sign-in enabled, and Authentication > Settings > Authorized domains includes `nittinchughani.github.io`. No Firestore, Storage, Hosting or service-account private key required. Use popup sign-in and session persistence. GitHub Pages projects under this username share an origin; review same-origin scripts before production use or move to a dedicated trusted origin. Authentication is enabled in the UI when the Worker health response declares it required.
 
-No Google or Cloudflare credentials are committed. Do not merge and publish until the live configuration and CI tests are verified.
+## Cloudflare
+Deploy cloudflare/worker.js with the existing AI binding, a SQLite Durable Object binding GUEST_TRIAL for class GuestTrial (create a new SQLite class migration), and mandatory rate-limiting binding CHAT_LIMITER. Keep the Workers plan Free. Add these variables:
+- FIREBASE_PROJECT_ID: echo-ai-9ce60
+- FIREBASE_API_KEY: the Firebase public Web API key in docs/config.js (restrict to required Firebase APIs; if using HTTP-referrer restrictions, use a separately restricted server key for account lookup)
+- ECHO_AUTH_REQUIRED: 1
+- ECHO_IMAGE_ENABLED: 0 initially
+
+The Worker rejects missing required bindings and validates each authenticated request with Google Identity Toolkit accounts:lookup, checks project, issuer, token times, Google provider, live account and revocation timestamp. It never accepts a UID asserted by the browser. Guest limit: ten basic requests or 15 minutes from the first request, keyed to trusted ingress IP; shared networks may reach the same cap. Provider quotas and abuse limits still apply to authenticated users.
+
+## Before publishing
+Test real Google sign-in, popup blocking, sign-out, reauthenticated account deletion, token expiry/revocation, guest expiry, and cross-origin requests on staging. Account deletion deletes Firebase identity, not local chats or Google account. Set ECHO_IMAGE_ENABLED=1 only after testing FLUX output, moderation and free-tier configuration. Prompt screening is not a guarantee of safe outputs. Generated images currently use a bounded in-memory cache; download before refresh. Browser dictation has no Whisper fallback yet. No cloud conversation sync, image aspect controls or persistent image storage included.
+
+Do not publish until CI passes and the updated Worker has been verified. No billing or production deployment is performed by this branch.

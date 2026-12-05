@@ -103,8 +103,8 @@ function validateMessages(messages,extended=false) {
 // Access control is opt-in for the upgrade deployment. Once required, missing
 // bindings fail closed rather than silently restoring anonymous full access.
 const AUTH_REQUIRED = env => env.ECHO_AUTH_REQUIRED === '1';
-const AUTH_READY = env => /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL||'') &&
-  /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.SUPABASE_PUBLISHABLE_KEY||'') &&
+const AUTH_READY = env => env.FIREBASE_PROJECT_ID==='echo-ai-9ce60' &&
+  /^AIza[A-Za-z0-9_-]{35}$/.test(env.FIREBASE_API_KEY||'') &&
   !!env.GUEST_TRIAL && !!env.CHAT_LIMITER;
 const IMAGE_READY = env => AUTH_REQUIRED(env) && AUTH_READY(env) && env.ECHO_IMAGE_ENABLED === '1' && !!env.AI;
 function signInRequired(origin,message='Continue with Google to unlock the full ECHO experience.') {
@@ -117,11 +117,38 @@ async function authorize(request,env,origin,restricted=false) {
   if(token){
     if(!/^Bearer [A-Za-z0-9._-]{20,4096}$/.test(token))return {error:signInRequired(origin,'Your session is invalid. Please sign in again.')};
     try{
-      const res=await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:token},signal:AbortSignal.timeout(8000)});
-      if(!res.ok)return {error:res.status===401||res.status===403?signInRequired(origin,'Your session expired. Please sign in again.'):err('Account verification is temporarily unavailable.',503,origin)};
-      const user=await res.json();
-      if(typeof user.id!=='string'||user.is_anonymous===true||!(user.app_metadata?.provider==='google'||user.app_metadata?.providers?.includes('google')))return {error:signInRequired(origin)};
-      return {user:user.id};
+      const jwt=token.slice(7),parts=jwt.split('.');
+      if(parts.length!==3||parts.some(p=>!p||!/^[A-Za-z0-9_-]+$/.test(p)))return {error:signInRequired(origin)};
+      let claims;
+      try{
+        const decode=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+        const header=decode(parts[0]);claims=decode(parts[1]);
+        const now=Math.floor(Date.now()/1000);
+        // These are only preliminary checks; never trust decoded claims without Google's verification below.
+        if(header.alg!=='RS256'||typeof header.kid!=='string'||claims.aud!==env.FIREBASE_PROJECT_ID||
+          claims.iss!=='https://securetoken.google.com/'+env.FIREBASE_PROJECT_ID||
+          typeof claims.sub!=='string'||!claims.sub||claims.sub.length>128||
+          !Number.isInteger(claims.exp)||claims.exp<=now||!Number.isInteger(claims.iat)||claims.iat>now||
+          !Number.isInteger(claims.auth_time)||claims.auth_time>now||claims.firebase?.sign_in_provider!=='google.com')
+          return {error:signInRequired(origin,'Your session is invalid or expired. Please sign in again.')};
+      }catch{return {error:signInRequired(origin)};}
+      // The official Identity Toolkit account lookup validates the supplied ID token
+      // and returns the live account; no service account private key is needed.
+      const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(env.FIREBASE_API_KEY),{
+        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({idToken:jwt}),
+        redirect:'error',signal:AbortSignal.timeout(8000)});
+      if(!res.ok){
+        const failure=await res.json().catch(()=>({}));
+        const code=failure?.error?.message;
+        return {error:['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_NOT_FOUND','USER_DISABLED','INVALID_USER_TOKEN','USER_TOKEN_EXPIRED'].includes(code)||res.status===401
+          ?signInRequired(origin,'Your session expired. Please sign in again.'):err('Account verification is temporarily unavailable.',503,origin)};
+      }
+      const data=await res.json(),user=Array.isArray(data.users)&&data.users.length===1?data.users[0]:null;
+      if(!user||user.localId!==claims.sub||user.disabled===true||!Array.isArray(user.providerUserInfo)||
+        !user.providerUserInfo.some(p=>p.providerId==='google.com')||
+        (user.validSince!==undefined&&(!Number.isFinite(Number(user.validSince))||claims.auth_time<Number(user.validSince))))
+        return {error:signInRequired(origin,'Your session is no longer valid. Please sign in again.')};
+      return {user:user.localId};
     }catch{return {error:err('Account verification is temporarily unavailable.',503,origin)};}
   }
   if(restricted)return {error:signInRequired(origin)};
