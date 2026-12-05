@@ -11,3 +11,5 @@ The custom model picker includes keyboard navigation, animated entry and selecte
 Studio adds quick confirmation bounce, active-tab underline, reveal mask for rendered visuals, sidebar entry and button hover/press micro-interactions. All remain presentation-only with reduced-motion support; the landing page animation is unchanged. The saved motion vocabulary is not a requirement to animate every control.
 
 Additional Studio interactions include a short confirmation pulse for selected research sources, reveal transitions on scene suggestions and restrained timeline hover feedback. Motion respects reduced-motion settings. Existing welcome animation remains unchanged.
+
+The Studio layer includes purpose-specific button rollover/arrow-shift, expanding chevron and attachment-icon transitions, reveal accents, active tabs, bounce, and real clipboard-success confirmation pulses. The saved Liquid Arrow, Pixel Dissolve, Fast Forward, Side Swap, View Finder and Dock concepts are not all implemented as distinct animations; existing controls retain stable target sizes. Reduced motion and print remain supported.

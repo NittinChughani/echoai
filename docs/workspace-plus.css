@@ -7,3 +7,19 @@
 
 .plus-canvas #plus-canvas-hint{white-space:pre-wrap;max-height:70px;overflow:auto}.plus-visual-source{font-size:11px;color:var(--muted);max-height:130px;overflow:auto}.plus-scene-suggestions{grid-column:1/-1;display:grid;gap:8px}.plus-scene-suggestions:empty{display:none}.plus-scene-suggestions .plus-panel{grid-template-columns:1fr!important}.plus-scene-suggestions .plus-panel p{margin:0}.plus-dialog input:focus-visible,.plus-dialog button:focus-visible,.plus-canvas select:focus-visible,.plus-canvas textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){.plus-dialog .plus-row button{transition:translate .18s cubic-bezier(.22,1,.36,1),scale .16s ease,background-color .16s ease}.plus-dialog .plus-row button:hover{translate:0 -2px}.plus-dialog .plus-row button:active{scale:.96}.plus-scene-suggestions:not(:empty){animation:plus-mask .22s ease-out}.plus-timeline button:hover{scale:1.035}.plus-dialog input[type=checkbox]{transition:scale .16s ease}.plus-dialog input[type=checkbox]:checked{animation:plus-confirm .23s ease-out}}
+
+/* Purposeful reusable motion vocabulary. Apply only to controls outside the welcome hero. */
+@media screen and (prefers-reduced-motion:no-preference){
+ #sidebar-workspace-trigger[aria-expanded=true] .small-chevron{rotate:180deg}#sidebar-workspace-trigger .small-chevron{transition:rotate .2s ease}
+ #attachment-menu-trigger[aria-expanded=true] svg{rotate:45deg}#attachment-menu-trigger svg{transition:rotate .22s cubic-bezier(.22,1,.36,1)}
+ .plus-dialog .plus-tools button,.plus-canvas .plus-tools button{position:relative;overflow:hidden}
+ .plus-dialog .plus-tools button::after,.plus-canvas .plus-tools button::after{content:'';position:absolute;bottom:0;left:12%;right:12%;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .22s ease}
+ .plus-dialog .plus-tools button:hover::after,.plus-canvas .plus-tools button:hover::after{transform:scaleX(1)}
+ .studio-nav svg,.studio-menu-item svg{transition:translate .22s cubic-bezier(.22,1,.36,1),scale .22s ease}
+ .studio-nav:hover svg{translate:2px 0;scale:1.07}.studio-menu-item:hover svg{translate:2px 0}
+ .message-actions .message-action svg{transition:translate .18s ease,rotate .22s ease,filter .18s ease}
+ .message-actions .message-action:hover svg{translate:0 -2px;filter:brightness(1.15)}
+ .plus-dialog .secondary-btn:not(:disabled):active,.plus-canvas .secondary-btn:not(:disabled):active{scale:.96 1.025}
+ .plus-dialog input[type=file]:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+}
+#plus-body input[type=password],#plus-body input[type=file]{max-width:100%;padding:9px;border:1px solid var(--stroke2);background:var(--panel2);color:var(--text);border-radius:8px;font:inherit}

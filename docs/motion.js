@@ -85,5 +85,7 @@
   });
   window.addEventListener('pagehide',clear);
  }
- window.EchoMotion=Object.freeze({messages,stream,workspace});
+ // Confirmation motion fires only after a confirmed operation, not on click alone.
+ function confirmAction(node){animate(node,[{scale:'1',opacity:1},{scale:'1.07',opacity:.85,offset:.45},{scale:'1',opacity:1}],260);}
+ window.EchoMotion=Object.freeze({messages,stream,workspace,confirmAction});
 })();
