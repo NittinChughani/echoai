@@ -418,7 +418,7 @@ test('optional account rollout verifies Google sign-in without restricting guest
   return route.abort();
  });
  await page.goto(base);await expect(page.locator('#echo-account')).toHaveText('Sign in');
- await page.locator('#echo-account').click();await expect(page.locator('#echo-google')).toBeEnabled();await page.locator('#echo-google').click();
+ await page.locator('#echo-account').click();await expect(page.locator('#echo-google')).toBeEnabled();await expect(page.locator('#echo-google svg')).toBeVisible();await expect(page.locator('#echo-auth-dialog .source-footer')).toHaveCSS('justify-content','center');await page.locator('#echo-google').click();
  await expect(page.locator('#echo-account')).toHaveText('Account');await expect(page.locator('#echo-auth-dialog')).toBeHidden();
  await page.locator('#echo-account').click();await expect(page.locator('#echo-auth-status')).toContainText('verified by ECHO');
  await page.locator('#echo-signout').click();await expect(page.locator('#echo-account')).toHaveText('Sign in');expect(errors).toEqual([]);

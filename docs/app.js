@@ -903,7 +903,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   async function cloudDictate(){
     if(generating||recognition)return;
-    if(!window.EchoAuth?.signedIn()){window.EchoAuth?.open('Sign in and verify your account to use cloud voice transcription.');return;}
+    if(!window.EchoAuth?.signedIn()){if(window.EchoAuth?.hasGoogleSession()){showToast('Checking your ECHO account before cloud transcription…');if(!await window.EchoAuth.verifySession()){showToast('Cloud voice needs a verified account. Open Account and retry verification.');return;}}else{window.EchoAuth?.open('Sign in to use cloud voice transcription.');return;}}
+    if(generating||recognition)return;
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){showToast('Recording is unavailable in this browser.');return;}
     if(!window.confirm('Use cloud transcription? Your microphone recording (up to 15 seconds) will be sent to Cloudflare Workers AI for transcription. ECHO does not save the recording. Do not record sensitive information or other people without permission.'))return;
     const button=$('voice-input'),status=$('voice-status'),prefix=els.input.value;

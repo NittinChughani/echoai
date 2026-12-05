@@ -331,3 +331,10 @@ button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background
 .echo-account{font-size:12px;border:1px solid var(--stroke2);border-radius:18px;padding:6px 12px;background:var(--panel);color:var(--accent);white-space:nowrap}.echo-account[hidden]{display:none}#echo-auth-dialog small{display:block;color:var(--muted);line-height:1.6;margin-top:14px}#echo-auth-status{color:var(--muted);font-size:13px}#echo-google[hidden],#echo-signout[hidden]{display:none}@media(max-width:600px){.echo-account{padding:5px 8px;font-size:11px}}
 
 #echo-delete-account[hidden]{display:none}
+
+/* Center the account actions and keep Google's mark legible in either theme. */
+#echo-auth-dialog .source-footer{justify-content:center;gap:10px}
+#echo-google.google-signin{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:20px;min-height:40px;padding:9px 18px;font-weight:600;box-shadow:none}
+#echo-google.google-signin:hover{background:#f4f7fc}
+#echo-google.google-signin[hidden],#echo-retry-verification[hidden],#echo-delete-account[hidden]{display:none}
+#echo-google.google-signin svg{flex:none}
