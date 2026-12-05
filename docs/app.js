@@ -15,8 +15,8 @@
     instructions: $('instructions-input'), toast: $('toast'), presence: document.querySelector('.presence-pill')
   };
   const chatSearch=window.EchoChatSearch.create(document,els.messages,els.view);
-  const DATA_KEY = 'echo-chat-v2';
-  const PREF_KEY = 'echo-prefs-v2';
+  let DATA_KEY = 'echo-chat-v2';
+  let PREF_KEY = 'echo-prefs-v2';
   const MAX_CHATS = 35;
   // For GitHub Pages: browser files are static; the Worker provides AI responses.
   // No secret keys are stored or sent to visitors.
@@ -85,6 +85,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   function restoreVideo(m){if(m.role!=='assistant'||typeof m.videoId!=='string'||!m.videoPlan)return {};try{return {videoId:m.videoId.slice(0,100),videoPlan:window.EchoVideo.validate(m.videoPlan),...(m.videoFailed===true?{status:'error'}:{})};}catch{return {};}}
   function load() {
+    chats=[];instructions='';model=lastChatModel='balanced';reasoningEffort='medium';
     const saved = readJson(DATA_KEY, []);
     if (Array.isArray(saved)) chats = saved.filter(c => c && typeof c.id === 'string' && typeof c.title === 'string' && Array.isArray(c.messages))
       .slice(0, MAX_CHATS).map(c => ({
@@ -1114,6 +1115,32 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   workspace.bind({toast:showToast,change:updateSend,isGenerating:()=>generating,getPrompt:()=>els.input.value,prompt:value=>{els.input.value=value;resizeInput();updateSend();els.input.focus();}});
   load();bind();
   window.EchoPlus?.bind({clearChats:()=>{if(generating||workspace.isBusy()||temporaryMode)throw Error('Finish the current operation and leave temporary chat first.');localStorage.removeItem(DATA_KEY);cancelTitleRequest();for(const c of chats){workspace.forget(c.id);for(const m of c.messages)if(m.videoId)video.forget(m.videoId);}for(const url of imageMedia.values())URL.revokeObjectURL(url);imageMedia.clear();chats=[];activeId=null;workspace.fresh();window.EchoPlus?.clearTransient();els.input.value='';resizeInput();renderAll();},importBackup:data=>{if(generating||workspace.isBusy()||temporaryMode)throw Error('Close temporary chat and finish the current operation first.');const incoming=data.chats.map(c=>({id:uid(),title:c.title,updated:Date.now(),titleSource:'manual',titleAttempted:true,pinned:false,folder:c.folder,projectId:null,messages:c.messages.map(m=>({...m,status:'done'}))}));if(chats.length+incoming.length>MAX_CHATS)throw Error('Not enough local chat slots. Export or delete existing conversations before restoring.');const next=[...incoming,...chats];const encoded=JSON.stringify(next.map(c=>({...c,messages:c.messages.filter(m=>m.status==='done'||m.role==='user').map(m=>({role:m.role,content:m.content,status:m.status,...(m.actualMode?{actualMode:m.actualMode,requestedMode:m.requestedMode}:{}),...(m.versions?{versions:m.versions,versionIndex:m.versionIndex}:{}),...(m.fileNames?{fileNames:m.fileNames}:{}),...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan}:{}),...(m.imageMode?{imageMode:true,imageSettings:m.imageSettings}:{}),...(m.videoMode?{videoMode:true}:{}),...(m.imageId?{imageId:m.imageId}:{}),...(m.highlighted?{highlighted:true}:{})}))})));localStorage.setItem(DATA_KEY,encoded);chats=next;renderAll();},chats:()=>chats,active:activeChat,temporary:()=>temporaryMode,busy:()=>generating||workspace.isBusy(),open:openChat,fresh:startNewChat,persist,render:renderAll,folder:moveFolder,delete:deleteChat,toast:showToast,prompt:(value,chatOnly=false)=>{if(generating)return;if(chatOnly&&['image','video'].includes(model)){model=window.EchoAuth?.guest()?'quick':lastChatModel;els.model.value=model;syncModelPicker();window.EchoPlus?.modelChanged(model);}els.input.value=value.slice(0,els.input.maxLength);resizeInput();updateSend();els.input.focus();},copy:copyText});
-  let lastStudioAccount=window.EchoAuth?.voiceSession()||null;const applyAccount=()=>{const account=window.EchoAuth?.voiceSession()||null;if(account!==lastStudioAccount){lastStudioAccount=account;if(generating)stopGeneration();cancelTitleRequest();window.EchoPlus?.clearTransient();}if(recognition?.session&&recognition.session!==window.EchoAuth?.voiceSession())recognition.abort();if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();} };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
+  let lastStudioAccount=null;
+  function switchAccountWorkspace(account){
+    // Save in-flight work only in the previous scope; cancel callbacks before changing keys.
+    if(recognition)recognition.abort();
+    if(generating)stopGeneration();
+    cancelTitleRequest();
+    pendingDelete=null;editAction=null;
+    for(const dlg of document.querySelectorAll('dialog[open]'))if(dlg.id!=='echo-auth-dialog')dlg.close();
+    for(const id of ['chat-actions-list','highlights-list','palette-results','source-text','plus-body','plus-video-scenes'])$(id)?.replaceChildren();
+    for(const id of ['studio-edit-value','palette-search','chat-search','plus-settings-search','lens-text']){const el=$(id);if(el)el.value='';}
+    window.EchoPlus?.clearTransient();
+    leaveTemporary();
+    for(const c of chats)for(const msg of c.messages)if(msg.videoId)video.forget(msg.videoId);
+    for(const url of imageMedia.values())URL.revokeObjectURL(url);imageMedia.clear();
+    activeId=null;els.input.value='';cloudVoiceNext=false;
+    lastStudioAccount=account;
+    DATA_KEY=window.EchoStorage.key('echo-chat-v2',account);PREF_KEY=window.EchoStorage.key('echo-prefs-v2',account);
+    workspace.switchScope(account);
+    window.EchoPlus?.switchScope(account);
+    load();renderAll();resizeInput();
+  }
+  const applyAccount=()=>{
+    const account=window.EchoAuth?.voiceSession()||null;
+    if(account!==lastStudioAccount)switchAccountWorkspace(account);
+    if(recognition?.session&&recognition.session!==account)recognition.abort();
+    if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();}
+  };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
   renderAll();resizeInput();void checkHealth();
 })();
