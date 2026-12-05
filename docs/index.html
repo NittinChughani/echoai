@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=vazel-2">
+  <link rel="stylesheet" href="./styles.css?v=vazel-5">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <script src="./config.js?v=firebase-1"></script>
   <script defer src="./motion.js?v=resonance-3"></script>
@@ -24,8 +24,8 @@
   <script defer src="./video-recovery.js?v=3"></script>
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=2"></script>
-  <script defer src="./auth.js?v=4"></script>
-  <script defer src="./app.js?v=vazel-4"></script>
+  <script defer src="./auth.js?v=5"></script>
+  <script defer src="./app.js?v=vazel-5"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -224,7 +224,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <dialog id="echo-auth-dialog" class="file-dialog studio-dialog" aria-labelledby="echo-auth-title">
     <div class="file-dialog-head"><div><span class="file-kicker">ECHO ACCOUNT</span><h2 id="echo-auth-title">Continue with Google</h2><p id="echo-auth-note">Unlock the full ECHO experience. No subscription required.</p></div><form method="dialog"><button class="file-close" aria-label="Close account dialog">×</button></form></div>
-    <p id="echo-auth-status" role="status"></p><div class="source-footer"><button type="button" id="echo-google" class="primary-btn">Continue with Google</button><button type="button" id="echo-signout" class="secondary-btn" hidden>Sign out</button><button type="button" id="echo-delete-account" class="secondary-btn danger-text" hidden>Delete account</button></div>
+    <p id="echo-auth-status" role="status"></p><div class="source-footer"><button type="button" id="echo-google" class="primary-btn google-signin"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5.2h6.7c3.9-3.6 5.9-8.9 5.9-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.7-4.6L31 34.2c-1.9 1.3-4.2 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.7v5.3C9.1 39.6 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.8a12 12 0 0 1 0-7.6v-5.3H5.7a20 20 0 0 0 0 18.2z"/><path fill="#EA4335" d="M24 11.8c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.9 29.5 4 24 4 16 4 9.1 8.4 5.7 14.9l6.9 5.3C14.2 15.4 18.7 11.8 24 11.8z"/></svg><span>Continue with Google</span></button><button type="button" id="echo-retry-verification" class="secondary-btn" hidden>Retry verification</button><button type="button" id="echo-signout" class="secondary-btn" hidden>Sign out</button><button type="button" id="echo-delete-account" class="secondary-btn danger-text" hidden>Delete account</button></div>
     <small>Free AI provider limits still apply. Your existing conversations stay on this browser; they are not synced to your account.</small>
   </dialog>
 </body>

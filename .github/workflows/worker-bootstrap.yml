@@ -51,3 +51,14 @@ jobs:
             --data '{}' 'https://echo-ai.kingnkc18.workers.dev/api/account')
           test "$status" = "403"
           node -e "const h=require('/tmp/echo-account.json'); if(h.code!=='sign_in_required')throw Error('Unexpected account verification response')"
+      - name: Check real Firebase lookup connectivity without account credentials
+        run: |
+          node --input-type=module <<'NODE'
+          const enc = x => Buffer.from(JSON.stringify(x)).toString('base64url');
+          const now = Math.floor(Date.now()/1000);
+          const token = [enc({alg:'RS256',kid:'connectivity-check'}),enc({aud:'echo-ai-9ce60',iss:'https://securetoken.google.com/echo-ai-9ce60',sub:'connectivity-check',iat:now,exp:now+300,auth_time:now,firebase:{sign_in_provider:'google.com'}}),'invalid-signature'].join('.');
+          const res=await fetch('https://echo-ai.kingnkc18.workers.dev/api/account',{method:'POST',headers:{Origin:'https://nittinchughani.github.io','Content-Type':'application/json',Authorization:'Bearer '+token},body:'{}'});
+          const data=await res.json();
+          console.log('Firebase lookup probe:',res.status,typeof data.code==='string'?data.code:'no-code');
+          if(res.status!==403||data.code!=='sign_in_required')throw Error('Firebase lookup did not reject the invalid token as expected. Review safe diagnostic code.');
+          NODE

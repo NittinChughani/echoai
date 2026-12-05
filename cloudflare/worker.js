@@ -134,23 +134,31 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
       }catch{return {error:signInRequired(origin)};}
       // The official Identity Toolkit account lookup validates the supplied ID token
       // and returns the live account; no service account private key is needed.
-      const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(env.FIREBASE_API_KEY),{
-        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({idToken:jwt}),
-        redirect:'error',signal:AbortSignal.timeout(10000)});
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+      let res;
+      try{
+        res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(env.FIREBASE_API_KEY),{
+          method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({idToken:jwt}),
+          redirect:'error',signal:controller.signal});
+      }catch(e){
+        return {error:json({error:'ECHO could not connect to Firebase account verification. Retry shortly.',code:controller.signal.aborted?'firebase_lookup_timeout':'firebase_lookup_network'},503,origin)};
+      }finally{clearTimeout(timer);}
       if(!res.ok){
         const failure=await res.json().catch(()=>({}));
         const code=failure?.error?.message;
-        if(/API_KEY_INVALID|API key not valid|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|PERMISSION_DENIED|PROJECT_NOT_FOUND/i.test(String(code||''))||res.status===403)return {error:json({error:'Firebase account lookup is blocked by the server API key or project configuration. Contact the ECHO owner.',code:'firebase_lookup_configuration'},503,origin)};
+        const reason=Array.isArray(failure?.error?.details)?failure.error.details.find(x=>typeof x?.reason==='string')?.reason:'';
+        if(/API_KEY_INVALID|API key not valid|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|PERMISSION_DENIED|PROJECT_NOT_FOUND/i.test(String(code||'')+' '+String(reason||''))||res.status===403)return {error:json({error:'Firebase account lookup is blocked by the server API key or project configuration. Contact the ECHO owner.',code:'firebase_lookup_configuration'},503,origin)};
         return {error:['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_NOT_FOUND','USER_DISABLED','INVALID_USER_TOKEN','USER_TOKEN_EXPIRED'].includes(code)||res.status===401
-          ?signInRequired(origin,'Your session expired. Please sign in again.'):err('Account verification is temporarily unavailable.',503,origin)};
+          ?signInRequired(origin,'Your session expired. Please sign in again.'):json({error:'Firebase account lookup failed. Retry shortly or contact the ECHO owner.',code:res.status===429?'firebase_lookup_quota':'firebase_lookup_http_'+res.status},503,origin)};
       }
-      const data=await res.json(),user=Array.isArray(data.users)&&data.users.length===1?data.users[0]:null;
+      const data=await res.json().catch(()=>null);if(!data)return {error:json({error:'Firebase returned an invalid account response.',code:'firebase_lookup_response'},503,origin)};
+      const user=Array.isArray(data.users)&&data.users.length===1?data.users[0]:null;
       if(!user||user.localId!==claims.sub||user.disabled===true||!Array.isArray(user.providerUserInfo)||
         !user.providerUserInfo.some(p=>p.providerId==='google.com')||
         (user.validSince!==undefined&&(!Number.isFinite(Number(user.validSince))||claims.auth_time<Number(user.validSince))))
         return {error:signInRequired(origin,'Your session is no longer valid. Please sign in again.')};
       return {user:user.localId};
-    }catch{return {error:err('Account verification is temporarily unavailable.',503,origin)};}
+    }catch{return {error:json({error:'ECHO account verification could not complete.',code:'firebase_verification_internal'},503,origin)};}
   }
   if(restricted)return {error:signInRequired(origin)};
   // Use Cloudflare's trusted ingress IP, not a client-supplied guest ID or localStorage.
@@ -232,7 +240,7 @@ export default {
       try {
         const rate=await env.CHAT_LIMITER.limit({key:'account-check:'+(request.headers.get('CF-Connecting-IP')||'unknown')});
         if(!rate.success)return err('Too many account checks. Please try again shortly.',429,origin);
-      } catch {return err('Account verification is temporarily unavailable.',503,origin);}
+      } catch {return json({error:'Account verification rate limiter is unavailable.',code:'account_rate_limiter'},503,origin);}
       const access=await authorize(request,env,origin,true,true);
       if(access.error)return access.error;
       return json({verified:true},200,origin);
