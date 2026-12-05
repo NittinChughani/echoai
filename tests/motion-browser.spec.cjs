@@ -407,6 +407,9 @@ test('Vazel picker and creative tools are separate, and Home preserves a convers
 
 test('optional account rollout verifies Google sign-in without restricting guest chat',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ let voiceCalls=0,consentPrompts=0;
+ page.on('dialog',async dialog=>{consentPrompts++;await dialog.accept();});
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}});window.MediaRecorder=class {static isTypeSupported(){return true;}constructor(){this.state='inactive';this.mimeType='audio/webm';}start(){this.state='recording';}stop(){this.state='inactive';this.ondataavailable?.({data:new Blob([new Uint8Array(128)],{type:'audio/webm'})});this.onstop?.();}};});
  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'};
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());if(url.hostname==='127.0.0.1')return route.continue();
@@ -415,11 +418,15 @@ test('optional account rollout verifies Google sign-in without restricting guest
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
   if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,accountSetupReady:true,visitorsNeedLogin:false,imageGeneration:false},headers});
   if(url.pathname==='/api/account'){expect(route.request().headers().authorization).toBe('Bearer mock-firebase-token');return route.fulfill({json:{verified:true},headers});}
+  if(url.pathname==='/api/transcribe'){voiceCalls++;if(voiceCalls===1)return route.abort();return route.fulfill({json:{text:'Voice test'},headers});}
   return route.abort();
  });
  await page.goto(base);await expect(page.locator('#echo-account')).toHaveText('Sign in');
  await page.locator('#echo-account').click();await expect(page.locator('#echo-google')).toBeEnabled();await expect(page.locator('#echo-google svg')).toBeVisible();await expect(page.locator('#echo-auth-dialog .source-footer')).toHaveCSS('justify-content','center');await page.locator('#echo-google').click();
  await expect(page.locator('#echo-account')).toBeHidden();await expect(page.locator('#echo-profile-nav')).toBeVisible();await expect(page.locator('#echo-auth-dialog')).toBeHidden();
+ await page.locator('#voice-input').click();await expect(page.locator('#voice-state')).toHaveText('Listening…');await expect(page.locator('#voice-detail')).toContainText('60 seconds');await page.locator('#voice-input').click();await expect(page.locator('#voice-retry')).toBeVisible();await page.locator('#voice-retry').click();await expect(page.locator('#message-input')).toHaveValue('Voice test');await expect(page.locator('#voice-status')).toBeHidden();
+ await page.locator('#voice-input').click();await expect(page.locator('#voice-state')).toHaveText('Listening…');await page.locator('#voice-input').click();await expect(page.locator('#message-input')).toHaveValue('Voice test Voice test');expect(consentPrompts).toBe(1);expect(voiceCalls).toBe(3);
+ await page.locator('#open-settings').click();await expect(page.locator('#cloud-voice-consent')).toBeChecked();await page.locator('#cloud-voice-consent').uncheck();await page.locator('#save-settings').click();expect(await page.evaluate(()=>localStorage.getItem('echo.account.voice-consent.v1:test-user'))).toBeNull();
  await page.locator('#echo-profile-nav').click();await expect(page.locator('#echo-auth-status')).toContainText('verified by ECHO');await expect(page.locator('#echo-profile-email')).toHaveValue('test@example.invalid');
  await page.locator('#echo-profile-name').fill('Test display name');await page.locator('#echo-profile-age').fill('20');await page.locator('#echo-profile-save').click();await expect(page.locator('#echo-side-name')).toHaveText('Test display name');
  await page.locator('#echo-delete-account').click();await expect(page.locator('#echo-delete-final')).toBeDisabled();await page.locator('#echo-delete-word').fill('delete');await expect(page.locator('#echo-delete-final')).toBeDisabled();await page.locator('#echo-delete-word').fill('DELETE');await expect(page.locator('#echo-delete-final')).toBeEnabled();await page.locator('#echo-delete-final').click();await expect(page.locator('#echo-auth-status')).toContainText('account deleted');await expect(page.locator('#echo-profile-nav')).toBeHidden();await expect(page.locator('#echo-account')).toBeVisible();expect(await page.evaluate(()=>localStorage.getItem('echo.account.profile.v1:test-user'))).toBeNull();expect(errors).toEqual([]);

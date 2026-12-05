@@ -5,10 +5,14 @@
  let client=null,sdk=null,user=null,required=false,available=false,ready=false,busy=false,verified=false,verificationNote='',initialization=null,verificationTask=null;
  let profileUid=null,profile={name:'',age:'',photo:''},draftPhoto='',profileGeneration=0;
  const key=uid=>'echo.account.profile.v1:'+uid;
+ const voiceKey=uid=>'echo.account.voice-consent.v1:'+uid;
+ let sessionVoiceConsent=null;
+ function voiceConsent(){if(!user)return false;if(sessionVoiceConsent?.uid===user.uid)return sessionVoiceConsent.allowed;try{return localStorage.getItem(voiceKey(user.uid))==='yes';}catch{return false;}}
+ function setVoiceConsent(allowed){if(!user)return false;sessionVoiceConsent={uid:user.uid,allowed:!!allowed};try{if(allowed)localStorage.setItem(voiceKey(user.uid),'yes');else localStorage.removeItem(voiceKey(user.uid));}catch{}return true;}
  function resetConfirm(){ $('echo-delete-confirm').hidden=true;$('echo-delete-word').value='';$('echo-delete-final').disabled=true; }
  function readProfile(uid){try{const x=JSON.parse(localStorage.getItem(key(uid))||'{}');return {name:typeof x.name==='string'?x.name.slice(0,80):'',age:Number.isInteger(x.age)&&x.age>=1&&x.age<=120?String(x.age):'',photo:typeof x.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x.photo)&&x.photo.length<400000?x.photo:''};}catch{return {name:'',age:'',photo:''};}}
  function avatar(el,photo,name){el.replaceChildren();if(photo){const img=document.createElement('img');img.src=photo;img.alt='';el.append(img);}else{el.textContent=(name.trim()[0]||'E').toUpperCase();}}
- function syncProfile(){const id=user?.uid||null;if(id!==profileUid){profileGeneration++;profileUid=id;profile=id?readProfile(id):{name:'',age:'',photo:''};draftPhoto=profile.photo;$('echo-profile-name').value=profile.name||user?.displayName||'';$('echo-profile-age').value=profile.age;$('echo-profile-email').value=user?.email||'';$('echo-profile-status').textContent='';$('echo-photo-file').value='';resetConfirm();}
+ function syncProfile(){const id=user?.uid||null;if(id!==profileUid){sessionVoiceConsent=null;profileGeneration++;profileUid=id;profile=id?readProfile(id):{name:'',age:'',photo:''};draftPhoto=profile.photo;$('echo-profile-name').value=profile.name||user?.displayName||'';$('echo-profile-age').value=profile.age;$('echo-profile-email').value=user?.email||'';$('echo-profile-status').textContent='';$('echo-photo-file').value='';resetConfirm();}
    const name=profile.name||user?.displayName||'Your account';$('echo-side-name').textContent=name;avatar($('echo-side-avatar'),profile.photo,name);avatar($('echo-profile-avatar'),draftPhoto,$('echo-profile-name').value||name);
  }
  function saveProfile(){if(!user||busy)return;const name=$('echo-profile-name').value.trim().slice(0,80),value=$('echo-profile-age').value.trim(),age=value?Number(value):null;if(value&&(!Number.isInteger(age)||age<1||age>120)){$('echo-profile-status').textContent='Enter a valid age or leave it blank.';return;}const next={name,age,photo:draftPhoto};try{localStorage.setItem(key(user.uid),JSON.stringify(next));profile={name,age:value,photo:draftPhoto};syncProfile();$('echo-profile-status').textContent='Profile saved on this browser.';}catch{$('echo-profile-status').textContent='Could not save the local profile. Browser storage may be full.';}}
@@ -83,12 +87,12 @@
  $('echo-delete-final').addEventListener('click',async()=>{
    if(!client||!user||busy||$('echo-delete-word').value!=='DELETE')return;
    busy=true;paint();let message='';
-   try{const current=user,uid=current.uid;await sdk.deleteUser(current);try{localStorage.removeItem(key(uid));}catch{}user=null;verified=false;verificationNote='';resetConfirm();changed();message='ECHO account deleted. Local conversations remain on this browser.';}
+   try{const current=user,uid=current.uid;await sdk.deleteUser(current);try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{}user=null;verified=false;verificationNote='';resetConfirm();changed();message='ECHO account deleted. Local conversations remain on this browser.';}
    catch(e){const code=String(e?.code||'unknown');message=code==='auth/requires-recent-login'?'For security, sign out and sign in again, then repeat the DELETE confirmation. No account was deleted.':'Account deletion did not complete ('+code+'). Please try again.';}
    finally{busy=false;paint();$('echo-auth-status').textContent=message;}
  });
  window.EchoAuth=Object.freeze({
-   required:()=>required,signedIn:()=>!!user&&verified,hasGoogleSession:()=>!!user,verifySession:()=>user?verify(user):Promise.resolve(false),guest:()=>required&&(!user||!verified),
+   required:()=>required,signedIn:()=>!!user&&verified,voiceConsent,setVoiceConsent,voiceSession:()=>user?.uid||null,hasGoogleSession:()=>!!user,verifySession:()=>user?verify(user):Promise.resolve(false),guest:()=>required&&(!user||!verified),
    updateRequired:(value,setupReady)=>{const nextRequired=value===true,nextAvailable=setupReady===true||nextRequired;if(required!==nextRequired||available!==nextAvailable){required=nextRequired;available=nextAvailable;changed();if(available)void start();}},
    open,
    async headers(){

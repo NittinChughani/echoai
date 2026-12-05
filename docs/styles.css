@@ -370,3 +370,5 @@ button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background
 .voice-status[data-phase=opening] .voice-resonance{opacity:.5}
 @keyframes echo-voice-wave{from{transform:scaleY(.48)}to{transform:scaleY(1.25)}}
 @media(prefers-reduced-motion:reduce){.voice-resonance i{animation:none!important}}
+
+#voice-retry[hidden]{display:none}.voice-status[data-phase=failed]{border-color:var(--stroke2)}.voice-status[data-phase=failed] .voice-resonance{opacity:.4}.voice-status button{font-size:11px;padding:5px 8px}.voice-status{flex-wrap:wrap}
