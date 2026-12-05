@@ -54,7 +54,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   let toastTimer = 0;
   let instructions = '';
   let theme = 'dark';
-  let model = 'balanced', lastChatModel='balanced', recognition=null, cloudVoiceNext=false;
+  let model = 'balanced', lastChatModel='balanced', recognition=null;
   const imageMedia=new Map();
   let autoFallback = true;
   const RECOVERY_DELAYS = [0,2500,8000,12000];
@@ -354,7 +354,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function renderPalette(){
     const list=$('palette-results'),q=$('palette-search').value.trim().toLowerCase();list.replaceChildren();
     for(const [label,action,glyph] of commandItems().filter(c=>c[0].toLowerCase().includes(q)).slice(0,45)){
-      list.append(makeButton(label,()=>{$('palette-dialog').close();action();},'studio-menu-item',glyph));
+      const entry=makeButton(label,()=>{$('palette-dialog').close();action();},'studio-menu-item',glyph);const locked=!!window.EchoAuth?.guest()&&['Attach files','Lens & Focus','Create image','Create video','Switch to Vazel 1','Switch to Vazel 1 Pro','Switch to Vazel 1 Code'].includes(label);setAccessLock(entry,locked);list.append(entry);
     }
     if(!list.children.length){const p=document.createElement('p');p.className='workspace-muted';p.textContent='No matching commands.';list.append(p);}
   }
@@ -382,7 +382,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('open-highlights').addEventListener('click',showHighlights);$('open-palette').addEventListener('click',openPalette);$('top-palette').addEventListener('click',openPalette);
     $('palette-search').addEventListener('input',renderPalette);
     $('palette-dialog').addEventListener('keydown',ev=>{
-      const list=[...$('palette-results').querySelectorAll('button')],index=list.indexOf(document.activeElement);
+      const list=[...$('palette-results').querySelectorAll('button:not(:disabled)')],index=list.indexOf(document.activeElement);
       if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();if(list.length)list[index<0?(ev.key==='ArrowDown'?0:list.length-1):(index+(ev.key==='ArrowDown'?1:list.length-1))%list.length]?.focus();}
       else if(ev.key==='Enter'&&document.activeElement===$('palette-search')){ev.preventDefault();list[0]?.click();}
     });
@@ -393,7 +393,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('service-status').addEventListener('click',openStatus);$('refresh-status').addEventListener('click',()=>{if(!generating)void checkHealth();});
     $('wide-reading').addEventListener('change',()=>{wideReading=$('wide-reading').checked;applyReading();persist();});
     const wrap=$('attachment-menu-wrap'),trigger=$('attachment-menu-trigger');
-    trigger.addEventListener('click',()=>{const menu=$('attachment-menu'),open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));$('menu-focus').disabled=workspace.isBusy()||generating;if(open)menu.querySelector('button:not(:disabled)')?.focus();});
+    trigger.addEventListener('click',()=>{const menu=$('attachment-menu'),open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));updateGuestControls();if(open)menu.querySelector('button:not(:disabled)')?.focus();});
     $('attachment-menu').addEventListener('click',ev=>{if(ev.target.closest('button')){closeAttachmentMenu();if(!document.querySelector('dialog[open]'))trigger.focus({preventScroll:true});}});
     $('menu-focus').addEventListener('click',()=>workspace.open());
     document.addEventListener('pointerdown',ev=>{if(!wrap.contains(ev.target))closeAttachmentMenu();});
@@ -460,17 +460,21 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }
     return el;
   }
+  let renderedChatId=null;
+  function nearBottom(){return els.view.scrollHeight-els.view.clientHeight-els.view.scrollTop<=48;}
   function scrollBottom() { els.view.scrollTop = els.view.scrollHeight; }
   function switchVersion(message,index){if(generating||!message.versions?.[index])return;const selected=message.versions[index];message.content=selected.content;message.actualMode=selected.actualMode;message.requestedMode=selected.requestedMode;message.versionIndex=index;persist();renderMessages(false,false);}
   function renderMessages(newTurn=false,scroll=true) {
     const chat = activeChat();
-    chatSearch.setChat(chat?.id||null);
+    const id=chat?.id||null,previousTop=els.view.scrollTop,follow=scroll&&(newTurn||id!==renderedChatId||nearBottom());
+    renderedChatId=id;
+    chatSearch.setChat(id);
     els.messages.replaceChildren();
     if (!chat) {window.EchoMotion?.messages(null,els.messages);return;}
     chat.messages.forEach((m, i) => els.messages.append(messageNode(m, i, chat.messages)));
     window.EchoMotion?.messages(chat,els.messages,newTurn);
     if(chatSearch.isOpen())chatSearch.refresh();
-    else if(scroll)requestAnimationFrame(()=>{if(!chatSearch.isOpen())scrollBottom();});
+    else if(follow)scrollBottom();else els.view.scrollTop=previousTop;
   }
   function renderAll(newTurn=false) {
     const chat = activeChat();
@@ -488,6 +492,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.input.style.height = 'auto';
     els.input.style.height = Math.min(els.input.scrollHeight, 170) + 'px';
   }
+  function setAccessLock(el,locked,reason='Sign in with Google to unlock'){if(!el)return;el.dataset.accessLocked=String(locked);if(locked){el.disabled=true;el.setAttribute('aria-disabled','true');el.title=reason;}else{if(el.getAttribute('aria-disabled')==='true')el.removeAttribute('aria-disabled');if(el.title==='Sign in with Google to unlock'||el.title==='Sign in and verify your account to use cloud voice')el.removeAttribute('title');}}
+  function updateGuestControls(){const guest=!!window.EchoAuth?.guest(),voiceLocked=!window.EchoAuth?.signedIn();for(const option of $('model-options').querySelectorAll('[data-model]')){option.disabled=guest&&option.dataset.model!=='quick';setAccessLock(option,option.disabled);}
+    for(const id of ['attach-button','menu-focus','menu-image','menu-video']){const el=$(id);el.disabled=generating||((id==='attach-button'||id==='menu-focus')&&workspace.isBusy())||guest;setAccessLock(el,guest);}
+    const mic=$('voice-input');mic.disabled=generating||voiceLocked;setAccessLock(mic,voiceLocked,'Sign in and verify your account to use cloud voice');if(!voiceLocked)mic.title='Dictate using cloud transcription';
+  }
   function updateSend() {
     els.send.disabled = generating || workspace.isBusy() || (!els.input.value.trim()&&(['video','image'].includes(model)||!workspace.hasFiles()));
     els.send.hidden = generating;
@@ -497,7 +506,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('model-trigger').disabled=generating;$('clear-creative').disabled=generating;$('voice-input').disabled=generating;
     $('attachment-menu-trigger').disabled=generating;
     if(generating){closeModelPicker();closeAttachmentMenu();}
-    workspace.render();
+    workspace.render();updateGuestControls();
     if($('status-dialog').open)updateStatusDialog();
   }
   function syncModelPicker(){
@@ -536,11 +545,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     trigger.addEventListener('keydown',ev=>{if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();openModelPicker();}});
     menu.addEventListener('click',ev=>{
       const option=ev.target.closest('[data-model]');
-      if(!option||generating||!Object.hasOwn(MODE_LABEL,option.dataset.model))return;
+      if(!option||option.disabled||generating||!Object.hasOwn(MODE_LABEL,option.dataset.model))return;
       els.model.value=option.dataset.model;els.model.dispatchEvent(new Event('change',{bubbles:true}));closeModelPicker(true);
     });
     menu.addEventListener('keydown',ev=>{
-      const list=Array.from(menu.querySelectorAll('[data-model]')),i=list.indexOf(document.activeElement);
+      const list=Array.from(menu.querySelectorAll('[data-model]:not(:disabled)')),i=list.indexOf(document.activeElement);
       if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();closeModelPicker(true);}
       else if(['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();list[ev.key==='Home'?0:ev.key==='End'?list.length-1:(i+(ev.key==='ArrowDown'?1:list.length-1))%list.length]?.focus();}
     });
@@ -618,9 +627,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (activeId !== chat.id) return;
     const last = els.messages.lastElementChild;
     if (!last) return;
+    const follow=nearBottom(),previousTop=els.view.scrollTop;
     const content = last.querySelector('.message-content');
     if (content) {content.innerHTML = markdown(target.content);window.EchoMotion?.stream(target,content);last.classList.add('is-streaming');last.dataset.phase='responding';}
-    if(chatSearch.isOpen())chatSearch.schedule();else scrollBottom();
+    if(chatSearch.isOpen())chatSearch.schedule();else if(follow)scrollBottom();else els.view.scrollTop=previousTop;
   }
   class ChatFailure extends Error {
     constructor(message, retryable=false, kind='service') {
@@ -971,16 +981,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function dictate(){
     if(generating)return;
     if(recognition){recognition.stop();return;}
-    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(window.EchoAuth?.signedIn()||!Speech||cloudVoiceNext){void cloudDictate();return;}
-    const button=$('voice-input'),status=$('voice-status'),r=new Speech();recognition=r;
-    const prefix=els.input.value;let spoken='';
-    r.lang='en-US';r.interimResults=true;r.continuous=false;
-    voiceUI('opening','Opening microphone…','Browser speech recognition.');r.onstart=()=>{if(recognition===r)voiceUI('listening','Listening…','Browser speech recognition · click microphone to stop.');};
-    r.onresult=e=>{spoken=Array.from(e.results).map(x=>x[0].transcript).join(' ');els.input.value=(prefix+(prefix&&spoken?' ':'')+spoken).slice(0,els.input.maxLength);els.input.dispatchEvent(new Event('input',{bubbles:true}));};
-    r.onerror=e=>{cloudVoiceNext=true;const error=e?.error||'unknown';showToast(error==='not-allowed'?'Microphone access was denied. Check permissions and retry.':'Browser speech service failed ('+error+'). Click the microphone again to try cloud transcription.');};
-    const finish=()=>{if(recognition===r){recognition=null;voiceUI('idle');}};
-    r.onend=finish;try{r.start();}catch{finish();cloudVoiceNext=true;showToast('Browser speech could not start. Click the microphone again for cloud transcription.');}
+    void cloudDictate();
   }
   function send() {
     if (generating || workspace.isBusy()) return;
@@ -1090,9 +1091,6 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     window.addEventListener('offline',()=>setPresence('offline','Offline','Your browser is offline.'));
     els.theme.addEventListener('click',toggleTheme);
     $('model-info').addEventListener('click',()=>{ openPreferences(true); });
-    document.querySelectorAll('[data-prompt]').forEach(button=>button.addEventListener('click',()=>{
-      els.input.value=button.dataset.prompt;resizeInput();updateSend();send();
-    }));
     $('open-settings').addEventListener('click',()=>openPreferences(false));
     $('settings-form').addEventListener('submit',e=>{
       if (e.submitter?.value !== 'save') return;
@@ -1129,7 +1127,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     leaveTemporary();
     for(const c of chats)for(const msg of c.messages)if(msg.videoId)video.forget(msg.videoId);
     for(const url of imageMedia.values())URL.revokeObjectURL(url);imageMedia.clear();
-    activeId=null;els.input.value='';cloudVoiceNext=false;
+    activeId=null;els.input.value='';
     lastStudioAccount=account;
     DATA_KEY=window.EchoStorage.key('echo-chat-v2',account);PREF_KEY=window.EchoStorage.key('echo-prefs-v2',account);
     workspace.switchScope(account);
@@ -1140,7 +1138,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const account=window.EchoAuth?.voiceSession()||null;
     if(account!==lastStudioAccount)switchAccountWorkspace(account);
     if(recognition?.session&&recognition.session!==account)recognition.abort();
-    if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();}
+    if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();}updateSend();if($('palette-dialog').open)renderPalette();
   };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
   renderAll();resizeInput();void checkHealth();
 })();
