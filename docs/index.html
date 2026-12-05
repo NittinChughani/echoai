@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=live-fix-1">
+  <link rel="stylesheet" href="./styles.css?v=sidebar-1">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <script src="./config.js?v=firebase-1"></script>
   <script defer src="./motion.js?v=resonance-4"></script>
@@ -32,6 +32,7 @@
   <script defer src="./workspace-visual.js?v=2"></script>
   <script defer src="./workspace-plus.js?v=13"></script>
   <script defer src="./app.js?v=workspace-8"></script>
+  <script defer src="./sidebar-resize.js?v=1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -89,6 +90,7 @@
         <button type="button" id="echo-profile-nav" class="sidebar-action echo-profile-nav" hidden><span class="echo-avatar" id="echo-side-avatar" aria-hidden="true"></span><span class="echo-profile-summary"><strong id="echo-side-name">Account</strong><small>Manage account</small></span><svg class="small-chevron"><use href="#i-chevron-down"/></svg></button>
         <div class="side-footnote"><span class="tiny-online"></span> Free to use <span class="foot-separator">·</span> Made for everyone</div>
       </div>
+      <div id="sidebar-resizer" class="sidebar-resizer" role="separator" tabindex="0" aria-label="Resize conversation sidebar" aria-orientation="vertical" aria-controls="sidebar" aria-valuemin="240" aria-valuemax="420" aria-valuenow="284" title="Drag to resize; arrow keys adjust, double-click resets"></div>
     </aside>
 
     <main class="main-panel">
