@@ -29,3 +29,5 @@ Studio data remains browser-local. Shared links contain readable conversation te
 
 ### Staged encrypted cloud backup
 `ECHO_BACKUP_ENABLED=0` is the shipped default. The endpoint is authenticated independently of the guest flag; no client-selected storage identity. Each account has one bounded encrypted snapshot, no plaintext or passphrase stored by ECHO. Account deletion first purges backup when the feature is enabled; purge blocks subsequent writes for that UID. Explicit restore creates local copies. A lost passphrase is unrecoverable. Do not enable until a real two-account isolation/deletion test, client restoration test, and Cloudflare Free-plan quota review are successful. No new storage product or billing enabled.
+
+The first guest activation deployment uploaded successfully but its immediate health assertion failed. The workflow redeployed with enforcement disabled. The revised workflow polls the live no-cache health state for propagation, logs only public boolean readiness fields, verifies the restricted guest route, and verifies rollback health if any check fails. A passed upload alone does not establish activation.

@@ -40,10 +40,19 @@ jobs:
           npx --no-install wrangler deploy
       - name: Verify live health and guest trial activation
         run: |
-          curl --fail --silent --show-error --retry 4 --retry-delay 3 \
-            -H 'Origin: https://nittinchughani.github.io' \
-            'https://echo-ai.kingnkc18.workers.dev/api/health' > /tmp/echo-health.json
-          node -e "const h=require('/tmp/echo-health.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false||h.encryptedBackup!==false) {throw Error('Worker readiness or activation flags not verified')} console.log('AI and account bindings ready; guest trial enabled, image generation disabled.')"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 8 \
+              -H 'Origin: https://nittinchughani.github.io' \
+              -H 'Cache-Control: no-cache' \
+              "https://echo-ai.kingnkc18.workers.dev/api/health?probe=$attempt-$(date +%s)" > /tmp/echo-health.json; then
+              if node -e "const h=require('/tmp/echo-health.json'); console.log(JSON.stringify({ready:h.ready,accountSetupReady:h.accountSetupReady,visitorsNeedLogin:h.visitorsNeedLogin,imageGeneration:h.imageGeneration,encryptedBackup:h.encryptedBackup})); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false||h.encryptedBackup!==false)process.exit(1)"; then
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo 'Expected Worker activation flags and readiness were not observed.'
+          exit 1
       - name: Verify unauthenticated account preflight is rejected
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-account.json -w '%{http_code}' \
@@ -77,4 +86,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
-          if test -x node_modules/.bin/wrangler; then npx --no-install wrangler deploy --var ECHO_AUTH_REQUIRED:0 --var ECHO_IMAGE_ENABLED:0; fi
+          if ! test -x node_modules/.bin/wrangler; then exit 0; fi
+          npx --no-install wrangler deploy --var ECHO_AUTH_REQUIRED:0 --var ECHO_IMAGE_ENABLED:0 --var ECHO_BACKUP_ENABLED:0
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 8 \
+              -H 'Origin: https://nittinchughani.github.io' \
+              -H 'Cache-Control: no-cache' \
+              "https://echo-ai.kingnkc18.workers.dev/api/health?rollback=$attempt-$(date +%s)" > /tmp/echo-rollback.json && \
+              node -e "const h=require('/tmp/echo-rollback.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==false||h.imageGeneration!==false||h.encryptedBackup!==false)process.exit(1); console.log('Rollback flags and account readiness verified.')"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Rollback health could not be verified.'
+          exit 1
