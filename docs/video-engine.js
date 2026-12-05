@@ -17,7 +17,7 @@
      if(Array.isArray(s))s={headline:s[0],body:s[1],layout:s[2],label:s[3]};
      if(!s||typeof s!=='object')throw Error('Invalid scene.');
      const headline=text(s.headline,90);if(!headline)throw Error('Every scene needs a headline.');
-     return {headline,body:text(s.body||'',150),label:text(s.label||'',28),layout:layouts.includes(s.layout)?s.layout:layouts[i%layouts.length],motion:['rise','slide','zoom','fade'].includes(s.motion)?s.motion:['rise','slide','zoom','fade'][i%4],accent:/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:null};
+     return {headline,body:text(s.body||'',150),label:text(s.label||'',28),layout:layouts.includes(s.layout)?s.layout:layouts[i%layouts.length],motion:['rise','slide','zoom','fade'].includes(s.motion)?s.motion:['rise','slide','zoom','fade'][i%4],accent:/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:null,...(typeof s.weight==='number'&&Number.isFinite(s.weight)?{weight:Math.max(.5,Math.min(2,s.weight))}:{})};
    });
    return {version:1,title:text(raw.title||'Untitled motion project',60)||'Untitled motion project',...settings,scenes};
  }
@@ -84,7 +84,7 @@
  function shotPlan(project){
    const count=project.scenes.length;
    // Vary visual emphasis while retaining the AI's scene order and duration.
-   const weights=project.scenes.map((s,i)=>i===0?.83:i===count-1?.94:1.12);
+   const weights=project.scenes.map((s,i)=>typeof s.weight==='number'&&Number.isFinite(s.weight)?Math.max(.5,Math.min(2,s.weight)):i===0?.83:i===count-1?.94:1.12);
    const sum=weights.reduce((a,b)=>a+b,0);
    let cursor=0;
    return project.scenes.map((s,i)=>{const start=cursor;cursor+=project.duration*weights[i]/sum;const kind=visualKind(s);return {start,end:i===count-1?project.duration:cursor,kind,composition:kind==='type'?'type':i===0||i===count-1?'center':i%3===1?'object':i%3===2?'left':'right',wipe:i%4};});
