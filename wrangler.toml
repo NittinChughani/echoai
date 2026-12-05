@@ -1,0 +1,29 @@
+# Existing ECHO Worker. Keep the Cloudflare account on Workers Free.
+name = "echo-ai"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-03"
+workers_dev = true
+keep_vars = true
+
+[ai]
+binding = "AI"
+
+[vars]
+FIREBASE_PROJECT_ID = "echo-ai-9ce60"
+ECHO_AUTH_REQUIRED = "0"
+ECHO_IMAGE_ENABLED = "0"
+
+[[durable_objects.bindings]]
+name = "GUEST_TRIAL"
+class_name = "GuestTrial"
+
+[exports.GuestTrial]
+type = "durable-object"
+storage = "sqlite"
+
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "27101"
+[ratelimits.simple]
+limit = 10
+period = 60

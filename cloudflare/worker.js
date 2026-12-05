@@ -222,7 +222,7 @@ export default {
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
-      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function' && (!AUTH_REQUIRED(env)||AUTH_READY(env)), imageGeneration:IMAGE_READY(env), visitorsNeedLogin:AUTH_REQUIRED(env), vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
+      return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function' && (!AUTH_REQUIRED(env)||AUTH_READY(env)), accountSetupReady:AUTH_READY(env), imageGeneration:IMAGE_READY(env), visitorsNeedLogin:AUTH_REQUIRED(env), vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
     }
     const extended=pathname==='/api/advanced-chat', imageTask=pathname==='/api/image';
     if (pathname !== '/api/chat' && !extended && !imageTask) return err('Not found.', 404, origin);

@@ -6,10 +6,10 @@ ECHO uses Firebase Authentication on Spark, GitHub Pages, and Cloudflare Workers
 The public web config for project `echo-ai-9ce60` is in docs/config.js. In Firebase Console verify Spark, Google sign-in enabled, and Authentication > Settings > Authorized domains includes `nittinchughani.github.io`. No Firestore, Storage, Hosting or service-account private key required. Use popup sign-in and session persistence. GitHub Pages projects under this username share an origin; review same-origin scripts before production use or move to a dedicated trusted origin. Authentication is enabled in the UI when the Worker health response declares it required.
 
 ## Cloudflare
-Deploy cloudflare/worker.js with the existing AI binding, a SQLite Durable Object binding GUEST_TRIAL for class GuestTrial (create a new SQLite class migration), and mandatory rate-limiting binding CHAT_LIMITER. Keep the Workers plan Free. Add these variables:
+The repository's wrangler.toml declares the existing AI binding, the new SQLite Durable Object export GuestTrial and GUEST_TRIAL binding, and CHAT_LIMITER. The branch-scoped GitHub Actions bootstrap validates source and performs a dry run before deploying the existing Worker with both activation flags off. The owner stores CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Actions secrets; never paste them into code. A successful health check verifies accountSetupReady and both disabled flags. Keep the Workers plan Free. Add these variables:
 - FIREBASE_PROJECT_ID: echo-ai-9ce60
 - FIREBASE_API_KEY: the Firebase public Web API key in docs/config.js (restrict to required Firebase APIs; if using HTTP-referrer restrictions, use a separately restricted server key for account lookup)
-- ECHO_AUTH_REQUIRED: 1
+- ECHO_AUTH_REQUIRED: 0 until the frontend and authentication checks are ready; then change to 1 in the dashboard with the deployment configuration kept in sync
 - ECHO_IMAGE_ENABLED: 0 initially
 
 The Worker rejects missing required bindings and validates each authenticated request with Google Identity Toolkit accounts:lookup, checks project, issuer, token times, Google provider, live account and revocation timestamp. It never accepts a UID asserted by the browser. Guest limit: ten basic requests or 15 minutes from the first request, keyed to trusted ingress IP; shared networks may reach the same cap. Provider quotas and abuse limits still apply to authenticated users.
