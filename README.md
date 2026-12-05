@@ -29,7 +29,7 @@
 
 ## Built for the conversation, not the setup
 
-**ECHO AI** is a free, browser-based chatbot designed around a simple idea: useful AI should be easy to access. Open the site, choose **ECHO Quick**, **ECHO Balanced**, **ECHO Advanced** or **ECHO Developer**, ask a question, brainstorm an idea, or work through a problem — no login required.
+**ECHO AI** is a free, browser-based chatbot designed around a simple idea: useful AI should be easy to access. Open the site, choose **Vazel 1 Flash**, **Vazel 1**, **Vazel 1 Pro** or **Vazel 1 Code**, ask a question, brainstorm an idea, or work through a problem — no login required.
 
 It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on GitHub Pages. Visitors don't need an account or a local installation.
 
@@ -57,7 +57,7 @@ Neutral-black Dark mode with selective jade accents, and the existing light jade
 
 ### Video Generation in Chat
 
-Select **Create video** from the model picker and send a normal chat message. Default output: 10 seconds, 720p, 16:9, 30 FPS. Specify duration (1–30 seconds), resolution (720p/1080p/1440p/2160p), aspect (16:9/9:16/1:1), or FPS (24/30/60) in the brief. The collapsed activity disclosure shows the current stage, elapsed time and live rendering percentage/ETA; expand it to see real preparation, AI requests, validation, frame counts and packaging. Rendering ETA is measured from completed frames. No shell commands are run in the public browser. The result is a playable local WebM attachment. The motion-film director uses content-aware animated objects (stylized interfaces, conversations, document stacks, filmstrip panels, signal flows and waveforms), varied shot durations and compositions, word-by-word typography and overlapping directional wipes. It avoids on-screen scene counters and progress bars. It remains a constrained procedural animation system, not arbitrary AI-generated code or realistic footage. Existing validated compositions can be re-rendered with the new director. Saved chats retain the validated composition (not video bytes); render again without AI after reload. Temporary chats discard their data on exit. Attachments are not currently supported for video briefs.
+Select **Create video** from the composer’s + menu and send a normal chat message. Default output: 10 seconds, 720p, 16:9, 30 FPS. Specify duration (1–30 seconds), resolution (720p/1080p/1440p/2160p), aspect (16:9/9:16/1:1), or FPS (24/30/60) in the brief. The collapsed activity disclosure shows the current stage, elapsed time and live rendering percentage/ETA; expand it to see real preparation, AI requests, validation, frame counts and packaging. Rendering ETA is measured from completed frames. No shell commands are run in the public browser. The result is a playable local WebM attachment. The motion-film director uses content-aware animated objects (stylized interfaces, conversations, document stacks, filmstrip panels, signal flows and waveforms), varied shot durations and compositions, word-by-word typography and overlapping directional wipes. It avoids on-screen scene counters and progress bars. It remains a constrained procedural animation system, not arbitrary AI-generated code or realistic footage. Existing validated compositions can be re-rendered with the new director. Saved chats retain the validated composition (not video bytes); render again without AI after reload. Temporary chats discard their data on exit. Attachments are not currently supported for video briefs.
 
 **Owner deployment:** update the Cloudflare Worker with `cloudflare/worker.js`. Its dedicated video task uses Llama 3.1 Quick with non-streaming JSON Schema output, fixed server-side validation and bounded retries. Old Workers remain usable for text chat but video mode explicitly requests the upgrade. AI usage shares the existing free allowance; the browser renders locally using WebCodecs and compatible hardware. No added billing or hosted renderer.
 
@@ -65,7 +65,7 @@ Select **Create video** from the model picker and send a normal chat message. De
 
 ### ECHO Motion
 
-The welcome waveform plays its initial entrance, then replays when hovered, tapped or keyboard-activated. The sidebar mark is static on page load and animates only on interaction. Both respect reduced-motion settings. The sidebar logo button replays the animation rather than reloading the page.
+The welcome waveform plays its initial entrance, then replays when hovered, tapped or keyboard-activated. The sidebar mark is static on page load and animates only on interaction. Both respect reduced-motion settings. The sidebar logo animates on hover and returns to the existing home view when clicked; the top-bar Home button does the same.
 
 Subtle, state-aware motion for the welcome screen, conversation turns, first streamed content, the animated custom model picker, connection feedback, file workspace, dialogs, mobile navigation and Dark/Light switching. No artificial typing delays or reanimation of saved chat history. Native browser effects respect reduced motion and do not alter the AI provider or file processing. See [motion design and tests](docs/MOTION.md).
 
@@ -88,10 +88,10 @@ Files and source snapshots remain in memory for the current page session; chat a
 
 | ECHO mode | Best suited for | Default hosted model |
 | :--- | :--- | :--- |
-| **ECHO Quick** | Everyday questions, short explanations and drafts | `@cf/meta/llama-3.1-8b-instruct-fast` |
-| **ECHO Balanced** | Longer answers, coding questions and more involved tasks | `@cf/google/gemma-4-26b-a4b-it` |
-| **ECHO Advanced** | Complex reasoning, mathematics and engineering | `@cf/openai/gpt-oss-120b` |
-| **ECHO Developer** | Coding, debugging, technical and image analysis | `@cf/qwen/qwen3.8-27b` |
+| **Vazel 1 Flash** | Everyday questions, short explanations and drafts | `@cf/meta/llama-3.1-8b-instruct-fast` |
+| **Vazel 1** | Longer answers, coding questions and more involved tasks | `@cf/google/gemma-4-26b-a4b-it` |
+| **Vazel 1 Pro** | Complex reasoning, mathematics and engineering | `@cf/openai/gpt-oss-120b` |
+| **Vazel 1 Code** | Coding, debugging, technical and image analysis | `@cf/qwen/qwen3.8-27b` |
 
 Advanced uses the Responses API with low/medium/high reasoning effort (medium default). Developer uses chat completions with low reasoning effort and a 4,096-token completion budget. Advanced budgets are 3,072/4,096/6,144 tokens including reasoning. Both accept text prompts up to 12,000 characters and up to 36,000 characters of recent context (14 messages); these are ECHO limits, not the native model context sizes. Developer supports native Qwen image analysis. Balanced retains its existing vision support. Advanced remains text-only; if an image is selected in Advanced or Quick, the existing Balanced vision routing applies. Developer image requests are retried on Developer only. The updated Worker reports developerVision in health and is required for native Developer vision. The `/api/advanced-chat` route requires the updated Worker; older deployments return an explicit upgrade message, not a mislabeled Quick response. Reasoning traces are not displayed or saved. Automatic recovery respects quota and permission errors and labels any alternate model. The four modes share the existing daily allowance; no paid plan or new key is enabled. Live model availability and inference require owner deployment and verification.
 
@@ -206,3 +206,7 @@ The **ECHO website and user interface** were created by Nittin Chughani. The und
 ### Opening Lens & Focus
 
 Lens & Focus is available from the composer’s + menu and command palette even before attaching files. Open it to choose files directly; the empty state becomes the existing Lens preview and Focus controls when a file is loaded. OCR and file parsing remain local, and only selected excerpts or a supported visual region are sent with an AI request. Busy states still protect active file operations and AI generation.
+
+### Vazel workspace update (review branch)
+
+The model picker uses Vazel 1 Flash, Vazel 1, Vazel 1 Pro and Vazel 1 Code without displaying underlying model names in the selector. The provider mappings above remain documented for open-source transparency. The + menu contains Create video and Create image, with an active creative-mode chip and a return-to-chat control. The image UI is staged but the Worker deliberately refuses image requests until authentication, moderation and free-tier safeguards are configured. Browser-native voice dictation inserts editable text into the composer without sending automatically; supported browsers may send audio to their speech recognition provider. Unsupported browsers show an explanation. The existing welcome screen is accessible through Home and the sidebar brand. No paid services have been enabled.
