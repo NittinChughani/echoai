@@ -139,10 +139,12 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
       try{
         res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(env.FIREBASE_API_KEY),{
           method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({idToken:jwt}),
-          redirect:'error',signal:controller.signal});
+          // Manual mode is supported on our Workers compatibility date; never forward account tokens to a redirect target.
+          redirect:'manual',signal:controller.signal});
       }catch(e){
         return {error:json({error:'ECHO could not connect to Firebase account verification. Retry shortly.',code:controller.signal.aborted?'firebase_lookup_timeout':'firebase_lookup_network'},503,origin)};
       }finally{clearTimeout(timer);}
+      if(res.status>=300&&res.status<400)return {error:json({error:'Unexpected Firebase redirect was blocked.',code:'firebase_lookup_redirect'},503,origin)};
       if(!res.ok){
         const failure=await res.json().catch(()=>({}));
         const code=failure?.error?.message;
