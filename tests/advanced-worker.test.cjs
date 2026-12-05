@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs'),path=require('node:path');
-const handler=new Function(fs.readFileSync(path.join(__dirname,'../cloudflare/worker.js'),'utf8').replace('export default {','return {'))();
+const handler=new Function(fs.readFileSync(path.join(__dirname,'../cloudflare/worker.js'),'utf8').replace('export { GuestTrial };','').replace('export default {','return {'))();
 const origin='https://nittinchughani.github.io';
 const messages=[{role:'user',content:'Explain a difficult problem.'}];
 async function call(mode,extra={},run,route='/api/advanced-chat'){return handler.fetch(new Request('https://echo.example'+route,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({mode,messages,...extra})}),{AI:{run}});}

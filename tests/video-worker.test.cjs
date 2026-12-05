@@ -1,6 +1,6 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../cloudflare/worker.js'),'utf8');
-const handler=new Function(code.replace('export default {','return {'))();
+const handler=new Function(code.replace('export { GuestTrial };','').replace('export default {','return {'))();
 const origin='https://nittinchughani.github.io';
 const settings={duration:10,ratio:'16:9',resolution:'720p',fps:30,style:'editorial'};
 const good={title:'Example Film',refusal:'',scenes:[{headline:'Start',body:'A clear idea',label:'Intro',layout:'title',motion:'rise',accent:'#8ed6bb'},{headline:'Finish',body:'Keep going',label:'End',layout:'wave',motion:'slide',accent:'#8ed6bb'}]};

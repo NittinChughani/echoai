@@ -30,8 +30,8 @@ test('welcome, streamed conversation, model controls, history and theme',async({
  const errors=await setup(page,async(route,headers)=>{requests.push(route.request().postDataJSON());return reply(route,headers);});
  await expect(page.locator('.hero-orbit')).toHaveCSS('animation-name','echo-orbit-in');
  await page.locator('#model-trigger').click();
- await page.getByRole('option',{name:/ECHO Quick/}).click();
- await expect(page.locator('#model-trigger')).toContainText('ECHO Quick');
+ await page.getByRole('option',{name:/Vazel 1 Flash/}).click();
+ await expect(page.locator('#model-trigger')).toContainText('Vazel 1 Flash');
  await page.locator('#message-input').fill('Synthetic motion test');
  await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!');
@@ -117,28 +117,28 @@ test('keyboard model selection and persistence',async({page})=>{
  await trigger.focus();await trigger.press('ArrowDown');
  await expect(page.getByRole('listbox',{name:'ECHO models'})).toBeVisible();
  await page.keyboard.press('Home');await page.keyboard.press('Enter');
- await expect(trigger).toContainText('ECHO Quick');
+ await expect(trigger).toContainText('Vazel 1 Flash');
  await expect(trigger).toHaveAttribute('aria-expanded','false');
  await trigger.click();await page.keyboard.press('Escape');
  await expect(trigger).toHaveAttribute('aria-expanded','false');
- await page.reload();await expect(trigger).toContainText('ECHO Quick');expect(errors).toEqual([]);
+ await page.reload();await expect(trigger).toContainText('Vazel 1 Flash');expect(errors).toEqual([]);
 });
 test('temporary transport failure recovers with no duplicate user messages',async({page})=>{
  test.setTimeout(40000);let count=0;const modes=[];
  const errors=await setup(page,async(route,headers)=>{count++;modes.push(route.request().postDataJSON().mode);if(count<=2)return route.abort('failed');return reply(route,headers);});
- await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Quick/}).click();
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/Vazel 1 Flash/}).click();
  await page.locator('#message-input').fill('Recover this message');await page.locator('#send-button').click();
  await expect(page.locator('.recovery-progress')).toContainText('Reconnecting',{timeout:8000});
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Hello ECHO!',{timeout:22000});
  await expect(page.locator('.message.user')).toHaveCount(1);
- await expect(page.locator('.reply-mode')).toContainText('Balanced · fallback');
+ await expect(page.locator('.reply-mode')).toContainText('Vazel 1 · fallback');
  expect(modes).toEqual(['quick','quick','balanced']);expect(errors).toEqual([]);
 });
 test('mobile model popover fits viewport',async({page})=>{
  await page.setViewportSize({width:390,height:844});await setup(page,reply);await page.locator('#model-trigger').click();
  await expect(page.locator('#model-options')).toBeVisible();await page.waitForTimeout(300);
  const b=await page.locator('#model-options').boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(390);
- await page.getByRole('option',{name:/ECHO Quick/}).click();await expect(page.locator('#model-trigger')).toContainText('ECHO Quick');
+ await page.getByRole('option',{name:/Vazel 1 Flash/}).click();await expect(page.locator('#model-trigger')).toContainText('Vazel 1 Flash');
 });
 
 test('desktop sidebar collapse, restore and persistence',async({page})=>{
@@ -293,12 +293,12 @@ test('conversation search finds words, highlights and navigates without changing
 
 
 const filmPlan={title:'Launch Film',scenes:[{headline:'A better workflow',body:'Make it simple.',label:'INTRO',layout:'title',motion:'rise',accent:'#8ed6bb'},{headline:'Start today',body:'Ideas in motion.',label:'END',layout:'wave',motion:'slide',accent:'#8ed6bb'}]};
-async function chooseVideo(page){await page.locator('#model-trigger').click();await page.getByRole('option',{name:/Create video/}).click();}
+async function chooseVideo(page){await page.locator('#attachment-menu-trigger').click();await page.locator('#menu-video').click();}
 test('video mode lives in chat and outputs playable video',async({page})=>{
  test.setTimeout(90000);let calls=0;
  const errors=await setup(page,async(route,headers)=>{calls++;const data=route.request().postDataJSON();expect(data.task).toBe('video-composition');expect(data.videoOptions).toMatchObject({duration:6,ratio:'16:9',resolution:'720p',fps:24});return route.fulfill({json:{videoPlan:true,response:filmPlan},headers});});
  await chooseVideo(page);await expect(page.locator('#message-input')).toHaveAttribute('placeholder','Describe the video you want to create…');await expect(page.locator('#video-mode-note')).toHaveCount(0);
- await expect(page.locator('#video-studio')).toHaveCount(0);await expect(page.locator('#create-video')).toHaveCount(0);
+ await expect(page.locator('#video-studio')).toHaveCount(0);await expect(page.locator('#model-options [data-model="video"]')).toHaveCount(0);
  await page.locator('#message-input').fill('A 6 second animated product introduction, 24 fps');await page.locator('#send-button').click();
  await expect(page.locator('.video-activity')).toBeVisible();await expect(page.locator('.video-activity')).not.toHaveAttribute('open','');
  await page.locator('.video-activity-summary').click();await expect(page.locator('.video-activity-log')).toBeVisible();
@@ -351,13 +351,13 @@ test('advanced model effort persists and developer uses its own endpoint',async(
    const body=data.mode==='advanced'?'data: {"type":"response.reasoning_text.delta","delta":"private reasoning"}\n\ndata: {"type":"response.output_text.delta","delta":"Advanced answer"}\n\ndata: {"type":"response.completed"}\n\n':'data: {"choices":[{"delta":{"reasoning_content":"private reasoning"}}]}\n\ndata: {"choices":[{"delta":{"content":"Developer answer"}}]}\n\ndata: [DONE]\n\n';
    return route.fulfill({headers,contentType:'text/event-stream',body});
  });
- await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Advanced/}).click();
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/Vazel 1 Pro/}).click();
  await expect(page.locator('#reasoning-control')).toBeVisible();await page.locator('#reasoning-effort').selectOption('high');
  await page.locator('#message-input').fill('Explain an engineering concept');await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Advanced answer');
  expect(requests[0].path).toBe('/api/advanced-chat');expect(requests[0].data.reasoningEffort).toBe('high');
  await expect(page.locator('#model-trigger')).toBeEnabled();await page.reload();await expect(page.locator('#reasoning-effort')).toHaveValue('high');
- await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Developer/}).click();
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/Vazel 1 Code/}).click();
  await expect(page.locator('#reasoning-control')).toBeHidden();
  await page.locator('#message-input').fill('Explain a C++ class');await page.locator('#send-button').click();
  await expect(page.locator('.message.assistant .message-content')).toHaveText('Developer answer');expect(requests.at(-1).data.mode).toBe('developer');expect(requests.at(-1).path).toBe('/api/advanced-chat');expect(errors).toEqual([]);
@@ -369,7 +369,7 @@ test('Developer analyzes an uploaded image through its own vision route',async({
    return route.fulfill({json:{response:'Image analyzed with Developer'},headers});
  },null,true);
  await expect(page.locator('#vision-state')).toContainText('Image vision enabled');
- await page.locator('#model-trigger').click();await page.getByRole('option',{name:/ECHO Developer/}).click();
+ await page.locator('#model-trigger').click();await page.getByRole('option',{name:/Vazel 1 Code/}).click();
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=120;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle='#48a080';ctx.fillRect(0,0,120,80);return c.toDataURL('image/png').split(',')[1]});
  await page.locator('#file-input').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await page.locator('#message-input').fill('Describe this image');
@@ -401,4 +401,25 @@ test('Lens and Focus opens empty and accepts attachments directly inside the wor
  await expect(page.locator('#file-workspace')).toBeHidden();
  await expect(page.locator('#workspace-count')).toHaveText('1 file attached');
  expect(errors).toEqual([]);
+});
+
+test('Vazel picker and creative tools are separate, and Home preserves a conversation',async({page})=>{await setup(page,reply);await page.locator('#model-trigger').click();await expect(page.locator('#model-options [data-model]')).toHaveCount(4);await expect(page.locator('#model-options')).not.toContainText(/Qwen|GPT-OSS|Llama|Gemma/i);await page.keyboard.press('Escape');await page.locator('#attachment-menu-trigger').click();await page.locator('#menu-image').click();await expect(page.locator('#creative-label')).toHaveText('Create image');await page.locator('#clear-creative').click();await expect(page.locator('#creative-mode')).toBeHidden();await page.locator('#home-nav').click();await expect(page.locator('#welcome')).toBeVisible();});
+
+test('optional account rollout verifies Google sign-in without restricting guest chat',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const headers={'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'};
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());if(url.hostname==='127.0.0.1')return route.continue();
+  if(url.hostname==='www.gstatic.com'&&url.pathname.endsWith('/firebase-app.js'))return route.fulfill({contentType:'application/javascript',headers,body:'export const initializeApp=cfg=>cfg;'});
+  if(url.hostname==='www.gstatic.com'&&url.pathname.endsWith('/firebase-auth.js'))return route.fulfill({contentType:'application/javascript',headers,body:"export const browserSessionPersistence={},browserPopupRedirectResolver={};export const initializeAuth=()=>({currentUser:null,authStateReady:async()=>{}});export const onAuthStateChanged=()=>{};export class GoogleAuthProvider{};export const signInWithPopup=async()=>({user:{uid:'test-user'}});export const getIdToken=async()=>'mock-firebase-token';export const signOut=async()=>{};"});
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/api/health')return route.fulfill({json:{ready:true,accountSetupReady:true,visitorsNeedLogin:false,imageGeneration:false},headers});
+  if(url.pathname==='/api/account'){expect(route.request().headers().authorization).toBe('Bearer mock-firebase-token');return route.fulfill({json:{verified:true},headers});}
+  return route.abort();
+ });
+ await page.goto(base);await expect(page.locator('#echo-account')).toHaveText('Sign in');
+ await page.locator('#echo-account').click();await expect(page.locator('#echo-google')).toBeEnabled();await page.locator('#echo-google').click();
+ await expect(page.locator('#echo-account')).toHaveText('Account');await expect(page.locator('#echo-auth-dialog')).toBeHidden();
+ await page.locator('#echo-account').click();await expect(page.locator('#echo-auth-status')).toContainText('verified by ECHO');
+ await page.locator('#echo-signout').click();await expect(page.locator('#echo-account')).toHaveText('Sign in');expect(errors).toEqual([]);
 });
