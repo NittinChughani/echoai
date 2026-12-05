@@ -446,7 +446,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }
     if (message.content && message.status === 'done'&&!message.videoId) {
       const copy = document.createElement('button'); copy.type='button';copy.className='message-action';copy.innerHTML=icon('copy')+' Copy';
-      copy.addEventListener('click', () => copyText(message.content)); actions.append(copy);
+      copy.addEventListener('click', () => copyText(message.content,copy)); actions.append(copy);
       if(message.role==='assistant'&&!message.imageId&&!message.videoId){actions.append(makeButton('Canvas',()=>window.EchoPlus?.canvas(message.content),'message-action'),makeButton('Read aloud',()=>window.EchoPlus?.speak(message.content),'message-action'));if(message.versions?.length>1){const v=message.versionIndex||0;const prev=makeButton('‹',()=>switchVersion(message,v-1),'message-action');prev.disabled=v===0;const next=makeButton('›',()=>switchVersion(message,v+1),'message-action');next.disabled=v>=message.versions.length-1;const label=document.createElement('span');label.className='plus-version-label';label.textContent=(v+1)+' / '+message.versions.length;actions.append(prev,label,next);}}
       if (message.role === 'assistant' && index === messages.length - 1) {
         const regenerate = document.createElement('button');regenerate.type='button';regenerate.className='message-action';regenerate.innerHTML=icon('refresh')+' Regenerate';
@@ -548,8 +548,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     document.addEventListener('pointerdown',ev=>{if(!picker.contains(ev.target))closeModelPicker();});
     window.addEventListener('resize',()=>closeModelPicker());
   }
-  async function copyText(value) {
-    try { await navigator.clipboard.writeText(value); showToast('Copied to clipboard.'); }
+  async function copyText(value,button) {
+    try { await navigator.clipboard.writeText(value); window.EchoMotion?.confirmAction?.(button); showToast('Copied to clipboard.'); }
     catch { showToast('Clipboard unavailable. Select the text to copy it.'); }
   }
   function stopGeneration() {
@@ -1104,7 +1104,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('export-chat').addEventListener('click',exportChat);
     els.messages.addEventListener('click',event=>{
       const btn=event.target.closest('.code-copy');
-      if (btn) {const code=btn.closest('pre')?.querySelector('code')?.textContent;if(code) void copyText(code);}
+      if (btn) {const code=btn.closest('pre')?.querySelector('code')?.textContent;if(code) void copyText(code,btn);}
     });
     document.addEventListener('keydown',e=>{
       if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()===(window.EchoPlus?.shortcut()||'k')) {e.preventDefault();openPalette();}

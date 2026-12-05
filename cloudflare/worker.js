@@ -162,7 +162,7 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
         !user.providerUserInfo.some(p=>p.providerId==='google.com')||
         (user.validSince!==undefined&&(!Number.isFinite(Number(user.validSince))||claims.auth_time<Number(user.validSince))))
         return {error:signInRequired(origin,'Your session is no longer valid. Please sign in again.')};
-      return {user:user.localId};
+      return {user:user.localId,authTime:claims.auth_time};
     }catch{return {error:json({error:'ECHO account verification could not complete.',code:'firebase_verification_internal'},503,origin)};}
   }
   if(restricted)return {error:signInRequired(origin)};
@@ -186,9 +186,13 @@ class GuestTrial {
     if(path==='/backup'){
       const data=await request.json();
       return this.storage.transaction(async tx=>{
-        if(data.action==='get'){const envelope=await tx.get('backup');return Response.json({envelope:envelope||null});}
-        if(data.action==='delete'||data.action==='purge'){await tx.delete('backup');if(data.action==='purge')await tx.put('closed',true);return Response.json({ok:true});}
-        if(data.action==='put'){if(await tx.get('closed'))return Response.json({error:'Cloud backup is closed for this account.'},{status:409});await tx.put('backup',data.envelope);return Response.json({ok:true});}
+        const revision=Number(await tx.get('revision')||0);
+        if(data.action==='get'){const envelope=await tx.get('backup');return Response.json({envelope:envelope||null,revision});}
+        if(data.action==='purge'){await tx.delete('backup');await tx.put('revision',revision+1);await tx.put('closed',true);return Response.json({ok:true,revision:revision+1});}
+        if(data.action==='put'&&await tx.get('closed'))return Response.json({error:'Cloud backup is closed for this account.'},{status:409});
+        if(['put','delete'].includes(data.action)&&data.revision!==revision)return Response.json({error:'Cloud backup changed. Review the latest snapshot before retrying.',revision},{status:409});
+        if(data.action==='delete'){await tx.delete('backup');await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
+        if(data.action==='put'){await tx.put('backup',data.envelope);await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
         return Response.json({error:'Invalid backup operation.'},{status:400});
       });
     }
@@ -212,10 +216,12 @@ async function accountBackup(request,env,origin){
     const decoder=new TextDecoder();let body='',size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BACKUP_CIPHER+256){await reader.cancel();return err('Backup too large.',413,origin);}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();
     let data;try{data=JSON.parse(body);}catch{return err('Invalid backup JSON.',400,origin);}
     if(!['get','put','delete','purge'].includes(data?.action))return err('Invalid backup operation.',400,origin);
+    if(data.action==='purge'&&(!Number.isInteger(access.authTime)||Math.floor(Date.now()/1000)-access.authTime>240))return json({error:'Sign out and sign in again before deleting account data.',code:'recent_login_required'},403,origin);
     if(data.action==='put'&&!validBackupEnvelope(data.envelope))return err('Invalid encrypted backup.',400,origin);
+    if(['put','delete'].includes(data.action)&&(!Number.isSafeInteger(data.revision)||data.revision<0))return err('A current backup revision is required.',400,origin);
     const stub=env.GUEST_TRIAL.get(env.GUEST_TRIAL.idFromName('backup:v1:'+access.user));
     const envelope=data.action==='put'?{v:1,salt:data.envelope.salt,iv:data.envelope.iv,cipher:data.envelope.cipher}:undefined;
-    const response=await stub.fetch('https://guest.internal/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:data.action,envelope})});const result=await response.json();return json(result,response.status,origin);
+    const response=await stub.fetch('https://guest.internal/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:data.action,envelope,revision:data.revision})});const result=await response.json();return json(result,response.status,origin);
   }catch{return err('Encrypted backup service unavailable.',503,origin);}
 }
 async function generateImage(data,request,env,origin){
