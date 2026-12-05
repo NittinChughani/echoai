@@ -7,3 +7,5 @@ The optional EchoMotion hook sees existing message objects at render boundaries.
 Tests cover existing file-engine behavior, motion hook state, local browser interactions, mocked AI streaming/errors/abort, file text ingestion, workspace expansion, theme persistence, mobile sidebar and reduced motion. Mock tests do not consume third-party model quotas or verify live provider availability.
 
 The custom model picker includes keyboard navigation, animated entry and selected-state feedback. Connection recovery uses a subtle status animation. No animation delays AI requests.
+
+Studio adds quick confirmation bounce, active-tab underline, reveal mask for rendered visuals, sidebar entry and button hover/press micro-interactions. All remain presentation-only with reduced-motion support; the landing page animation is unchanged. The saved motion vocabulary is not a requirement to animate every control.
