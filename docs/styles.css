@@ -338,3 +338,35 @@ button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background
 #echo-google.google-signin:hover{background:#f4f7fc}
 #echo-google.google-signin[hidden],#echo-retry-verification[hidden],#echo-delete-account[hidden]{display:none}
 #echo-google.google-signin svg{flex:none}
+
+/* Sidebar account profile and explicit, local-only profile editing. */
+#echo-profile-nav[hidden],#echo-profile[hidden],#echo-delete-confirm[hidden],#voice-cancel[hidden]{display:none}
+.echo-profile-nav{margin-top:8px!important;border:1px solid var(--stroke)!important;min-height:53px;gap:10px!important}
+.echo-avatar{flex:none;width:32px;height:32px;border-radius:50%;background:var(--panel3);color:var(--accent);border:1px solid var(--stroke2);display:grid;place-items:center;font-size:14px;font-weight:700;overflow:hidden}
+.echo-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.echo-profile-summary{display:grid;min-width:0;flex:1;gap:3px}
+.echo-profile-summary strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.echo-profile-summary small{font-size:10px;color:var(--muted)}
+.echo-profile{padding:12px 0;border-top:1px solid var(--stroke)}
+.profile-photo-row{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+.profile-avatar{width:70px;height:70px;font-size:25px}
+.profile-photo-row strong{font-size:13px}.profile-photo-row p,.profile-local-note{font-size:11px;color:var(--muted);line-height:1.6;margin:5px 0 10px}
+.profile-photo-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.profile-photo-actions button{font-size:11px;padding:7px 11px}
+.profile-fields{display:grid;grid-template-columns:1fr minmax(90px,110px);gap:12px}
+.profile-fields label,.echo-delete-confirm label{font-size:12px;font-weight:600;display:grid;gap:6px;color:var(--muted)}
+.profile-fields input,.echo-delete-confirm input{width:100%;min-width:0;border:1px solid var(--stroke2);background:var(--panel2);color:var(--text);border-radius:9px;padding:9px 10px;font:inherit}
+.profile-fields input:focus,.echo-delete-confirm input:focus{outline:2px solid var(--accent);outline-offset:2px}
+.profile-email{grid-column:1/-1}
+#echo-profile-status{font-size:11px;color:var(--accent)}
+.echo-delete-confirm{margin-top:16px;border:1px solid #d8787855;border-radius:12px;padding:14px;background:var(--panel2)}
+.echo-delete-confirm h3{font-size:14px;margin:0 0 8px;color:#e88c8c}.echo-delete-confirm p{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 12px}.echo-delete-confirm .profile-photo-actions{margin-top:12px}
+.voice-status{display:flex;align-items:center;gap:12px;padding:8px 11px;border:1px solid var(--stroke2);border-radius:12px;background:var(--panel2);margin:0 0 10px}
+.voice-status[hidden]{display:none}
+.voice-status-copy{display:grid;gap:3px;flex:1;min-width:0}.voice-status-copy strong{font-size:12px;color:var(--accent)}.voice-status-copy small{font-size:10px;color:var(--muted)}
+.voice-resonance{display:flex;align-items:center;justify-content:center;gap:3px;height:29px;width:52px;flex:none}.voice-resonance i{display:block;width:3px;height:calc(var(--bar)*.55px);border-radius:3px;background:var(--accent);transform-origin:center}
+.voice-status[data-phase=listening] .voice-resonance i{animation:echo-voice-wave .78s ease-in-out infinite alternate;animation-delay:calc(var(--order)*-.09s)}
+.voice-status[data-phase=processing] .voice-resonance i{animation:echo-voice-wave 1.6s ease-in-out infinite alternate;animation-delay:calc(var(--order)*-.12s);opacity:.65}
+.voice-status[data-phase=opening] .voice-resonance{opacity:.5}
+@keyframes echo-voice-wave{from{transform:scaleY(.48)}to{transform:scaleY(1.25)}}
+@media(prefers-reduced-motion:reduce){.voice-resonance i{animation:none!important}}
