@@ -43,7 +43,7 @@ jobs:
           curl --fail --silent --show-error --retry 4 --retry-delay 3 \
             -H 'Origin: https://nittinchughani.github.io' \
             'https://echo-ai.kingnkc18.workers.dev/api/health' > /tmp/echo-health.json
-          node -e "const h=require('/tmp/echo-health.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false) {throw Error('Worker readiness or activation flags not verified')} console.log('AI and account bindings ready; guest trial enabled, image generation disabled.')"
+          node -e "const h=require('/tmp/echo-health.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false||h.encryptedBackup!==false) {throw Error('Worker readiness or activation flags not verified')} console.log('AI and account bindings ready; guest trial enabled, image generation disabled.')"
       - name: Verify unauthenticated account preflight is rejected
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-account.json -w '%{http_code}' \

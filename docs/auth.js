@@ -87,12 +87,12 @@
  $('echo-delete-final').addEventListener('click',async()=>{
    if(!client||!user||busy||$('echo-delete-word').value!=='DELETE')return;
    busy=true;paint();let message='';
-   try{const current=user,uid=current.uid;await sdk.deleteUser(current);try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{}user=null;verified=false;verificationNote='';resetConfirm();changed();message='ECHO account deleted. Local conversations remain on this browser.';}
+   try{const current=user,uid=current.uid;if(window.EchoPlus?.isBackupReady()){await window.EchoBackup.call('purge');}await sdk.deleteUser(current);try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{}user=null;verified=false;verificationNote='';resetConfirm();changed();message='ECHO account deleted. Local conversations remain on this browser.';}
    catch(e){const code=String(e?.code||'unknown');message=code==='auth/requires-recent-login'?'For security, sign out and sign in again, then repeat the DELETE confirmation. No account was deleted.':'Account deletion did not complete ('+code+'). Please try again.';}
    finally{busy=false;paint();$('echo-auth-status').textContent=message;}
  });
  window.EchoAuth=Object.freeze({
-   required:()=>required,signedIn:()=>!!user&&verified,voiceConsent,setVoiceConsent,voiceSession:()=>user?.uid||null,hasGoogleSession:()=>!!user,verifySession:()=>user?verify(user):Promise.resolve(false),guest:()=>required&&(!user||!verified),
+   profileSnapshot:()=>user?{name:profile.name||user.displayName||'',age:profile.age?Number(profile.age):null,photo:profile.photo}:null,restoreProfile:value=>{if(!user)throw Error('Sign in first.');localStorage.setItem(key(user.uid),JSON.stringify(value));profile={name:value.name,age:value.age===null?'':String(value.age),photo:value.photo};draftPhoto=profile.photo;$('echo-profile-name').value=profile.name;$('echo-profile-age').value=profile.age;syncProfile();},required:()=>required,signedIn:()=>!!user&&verified,voiceConsent,setVoiceConsent,voiceSession:()=>user?.uid||null,hasGoogleSession:()=>!!user,verifySession:()=>user?verify(user):Promise.resolve(false),guest:()=>required&&(!user||!verified),
    updateRequired:(value,setupReady)=>{const nextRequired=value===true,nextAvailable=setupReady===true||nextRequired;if(required!==nextRequired||available!==nextAvailable){required=nextRequired;available=nextAvailable;changed();if(available)void start();}},
    open,
    async headers(){
