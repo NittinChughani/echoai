@@ -378,3 +378,16 @@ button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background
 .model-option[data-access-locked=true] .model-check{display:none}.model-option[data-access-locked=true]::after{content:'Sign in';font-size:10px;white-space:nowrap;color:var(--muted);margin-left:auto}.studio-menu-item[data-access-locked=true]::after{content:'Sign in';font-size:10px;margin-left:auto;white-space:nowrap;color:var(--muted)}
 .conversation-view{overflow-anchor:none}
 .welcome .hero-description{margin-bottom:0}
+
+/* Adjustable desktop sidebar: the existing collapse and mobile drawer remain intact. */
+.sidebar-resizer{display:none}
+@media(min-width:851px){
+ .sidebar-resizer{display:block;position:absolute;inset:0 0 0 auto;width:10px;z-index:5;cursor:col-resize;touch-action:none;outline:none}
+ .sidebar-resizer::before{content:'';position:absolute;inset:0 0 0 auto;width:2px;background:var(--accent);opacity:0;transition:opacity .15s ease}
+ .sidebar-resizer:hover::before,.sidebar-resizer:focus-visible::before,.sidebar-resizer[data-dragging]::before{opacity:1}
+ .sidebar-resizer:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+ .sidebar-collapsed .sidebar-resizer,.sidebar[inert] .sidebar-resizer{display:none}
+ html.sidebar-resizing,html.sidebar-resizing *{cursor:col-resize!important;user-select:none!important}
+ html.sidebar-resizing .sidebar{transition:none!important}
+}
+@media(prefers-reduced-motion:reduce){.sidebar-resizer::before{transition:none}}

@@ -475,3 +475,25 @@ test('streaming preserves user scroll position through new chunks and final rend
  await expect.poll(()=>page.locator('#conversation-view').evaluate(e=>e.scrollTop)).toBeLessThan(50);
  await page.evaluate(()=>window.__finishStream());await expect(page.getByRole('button',{name:'Regenerate',exact:true})).toBeVisible();await expect.poll(()=>page.locator('#conversation-view').evaluate(e=>e.scrollTop)).toBeLessThan(50);expect(errors).toEqual([]);
 });
+
+test('desktop sidebar drag, width persistence, keyboard limits and mobile drawer',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});
+ const errors=await setup(page,reply),handle=page.locator('#sidebar-resizer'),sidebar=page.locator('#sidebar');
+ await expect(sidebar).toHaveCSS('width','284px');
+ const box=await handle.boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+ await expect(handle).toHaveCSS('cursor','col-resize');
+ await page.mouse.down();await page.mouse.move(box.x+box.width/2+76,box.y+box.height/2,{steps:8});await page.mouse.up();
+ await expect(sidebar).toHaveCSS('width','360px');await expect(handle).toHaveAttribute('aria-valuenow','360');
+ await page.reload();await expect(sidebar).toHaveCSS('width','360px');
+ await handle.focus();await page.keyboard.press('End');await expect(sidebar).toHaveCSS('width','420px');
+ await page.keyboard.press('Home');await expect(sidebar).toHaveCSS('width','240px');
+ await page.keyboard.press('ArrowRight');await expect(sidebar).toHaveCSS('width','256px');
+ await page.locator('#close-sidebar').click();await expect(handle).toBeHidden();
+ await page.locator('#open-sidebar').click();await expect(sidebar).toHaveCSS('width','256px');
+ await page.setViewportSize({width:390,height:844});await expect(handle).toBeHidden();
+ await page.locator('#open-sidebar').click();await expect(sidebar).toHaveCSS('width','315px');await expect(handle).toBeHidden();
+ await page.setViewportSize({width:1280,height:800});await expect(sidebar).toHaveCSS('width','256px');
+ await handle.dblclick();await expect(sidebar).toHaveCSS('width','284px');
+ expect(await page.evaluate(()=>localStorage.getItem('echo-sidebar-width-v1'))).toBeNull();expect(errors).toEqual([]);
+});
