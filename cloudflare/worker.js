@@ -6,6 +6,8 @@
 const SITE_ORIGIN = 'https://nittinchughani.github.io';
 // Use standard hosted models, subject to free-tier availability.
 const MAX_BODY_BYTES = 750_000;
+const MAX_VOICE_BASE64 = 1_000_000;
+const MAX_VOICE_BODY = MAX_VOICE_BASE64 + 128;
 const MAX_IMAGE_CHARS = 500_000;
 const MAX_CONTEXT_CHARS = 12_000;
 const MAX_CONTEXT_MESSAGES = 8;
@@ -253,7 +255,8 @@ export default {
     if (!request.headers.get('content-type')?.toLowerCase().includes('application/json')) {
       return err('Expected JSON.', 415, origin);
     }
-    if (Number(request.headers.get('content-length') || 0) > MAX_BODY_BYTES) {
+    const bodyLimit=voiceTask?MAX_VOICE_BODY:MAX_BODY_BYTES;
+    if (Number(request.headers.get('content-length') || 0) > bodyLimit) {
       return err('Your request is too long.', 413, origin);
     }
     let data;
@@ -266,7 +269,7 @@ export default {
         const {done,value} = await reader.read();
         if (done) break;
         bytes += value.byteLength;
-        if (bytes > MAX_BODY_BYTES) {
+        if (bytes > bodyLimit) {
           await reader.cancel();
           return err('Your request is too long.', 413, origin);
         }
@@ -280,11 +283,14 @@ export default {
     if(voiceTask){
       const access=await authorize(request,env,origin,true,true);
       if(access.error)return access.error;
-      if(typeof data?.audio!=='string'||data.audio.length<64||data.audio.length>700000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.audio))return err('Invalid or oversized recording.',400,origin);
+      const audio=data?.audio;
+      if(typeof audio!=='string'||audio.length<64||audio.length>MAX_VOICE_BASE64||audio.length%4!==0)return err('Invalid or oversized recording.',400,origin);
+      const padding=audio.endsWith('==')?2:audio.endsWith('=')?1:0;
+      if(/[^A-Za-z0-9+/]/.test(audio.slice(0,audio.length-padding)))return err('Invalid recording encoding.',400,origin);
       try{
         const rate=await env.CHAT_LIMITER.limit({key:'voice:'+access.user});
         if(!rate.success)return err('Too many recordings. Try again shortly.',429,origin);
-        const output=await env.AI.run('@cf/openai/whisper-large-v3-turbo',{audio:data.audio,task:'transcribe'});
+        const output=await env.AI.run('@cf/openai/whisper-large-v3-turbo',{audio,task:'transcribe'});
         const transcript=typeof output?.text==='string'?output.text.trim():'';
         if(!transcript)return err('No speech detected. Try again.',422,origin);
         return json({text:transcript.slice(0,12000)},200,origin);

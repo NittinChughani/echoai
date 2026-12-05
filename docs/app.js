@@ -901,44 +901,59 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }catch(e){if(controller===my){target.status='error';target.content=my.signal.aborted?'Image creation stopped.':String(e.message||'Image creation failed.');}}
     finally{if(controller===my){controller=null;generating=false;persist();renderAll();}}
   }
+  const VOICE_MAX_MS=60000,VOICE_MAX_BYTES=750000;
   function voiceUI(phase,title='',detail=''){
     const status=$('voice-status'),button=$('voice-input');
     status.dataset.phase=phase;status.hidden=phase==='idle';$('voice-state').textContent=title;$('voice-detail').textContent=detail;
-    $('voice-cancel').hidden=phase!=='opening'&&phase!=='processing';
-    button.setAttribute('aria-pressed',String(phase==='listening'));button.setAttribute('aria-label',phase==='listening'?'Stop recording':phase==='processing'?'Transcribing recording':phase==='opening'?'Opening microphone':'Dictate prompt');
+    $('voice-cancel').hidden=!['opening','processing','failed'].includes(phase);$('voice-retry').hidden=phase!=='failed';
+    button.setAttribute('aria-pressed',String(phase==='listening'));button.setAttribute('aria-label',phase==='listening'?'Stop recording':phase==='processing'?'Transcribing recording':phase==='opening'?'Opening microphone':phase==='failed'?'Retry transcription':'Dictate prompt');
   }
   async function cloudDictate(){
     if(generating||recognition)return;
     if(!window.EchoAuth?.signedIn()){if(window.EchoAuth?.hasGoogleSession()){showToast('Checking your ECHO account before cloud transcription…');if(!await window.EchoAuth.verifySession()){showToast('Cloud voice needs a verified account. Open Account and retry verification.');return;}}else{window.EchoAuth?.open('Sign in to use cloud voice transcription.');return;}}
     if(generating||recognition)return;
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){showToast('Recording is unavailable in this browser.');return;}
-    if(!window.confirm('Use cloud transcription? Your microphone recording (up to 15 seconds) will be sent to Cloudflare Workers AI for transcription. ECHO does not save the recording. Do not record sensitive information or other people without permission.'))return;
-    const button=$('voice-input'),status=$('voice-status'),prefix=els.input.value;
-    let stream,recorder,timer,parts=[],cancelled=false;const transcription=new AbortController();
-    const cleanup=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());if(recognition===control){recognition=null;voiceUI('idle');}};
-    const control={stop:()=>{if(recorder?.state==='recording')recorder.stop();else{cancelled=true;cleanup();}},abort:()=>{cancelled=true;transcription.abort();if(recorder?.state==='recording')recorder.stop();cleanup();}};
+    const auth=window.EchoAuth,session=auth.voiceSession();
+    if(!auth.voiceConsent()){
+      if(!window.confirm('Allow cloud voice transcription on this browser? Recordings (up to 60 seconds) are sent to Cloudflare Workers AI to convert speech to text. ECHO does not persist audio. Avoid sensitive information and recording others without permission. You can revoke consent in Preferences.'))return;
+      if(!auth.setVoiceConsent(true))return;
+    }
+    let stream,recorder,timer,retryTimer,requestController,parts=[],blob=null,cancelled=false,uploading=false,attempts=0,totalBytes=0;
+    const current=()=>!cancelled&&recognition===control&&auth.voiceSession()===session&&auth.voiceConsent();
+    const releaseMic=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());};
+    const cleanup=()=>{cancelled=true;releaseMic();clearTimeout(retryTimer);requestController?.abort();parts=[];blob=null;if(recognition===control){recognition=null;voiceUI('idle');}};
+    const retryable=(message)=>{if(!current()){cleanup();return;}if(attempts>=2){showToast(message+' Record again to retry.');cleanup();return;}voiceUI('failed','Transcription interrupted',message+' · Retry or discard.');retryTimer=setTimeout(cleanup,120000);};
+    const upload=async()=>{
+      if(uploading||!blob||!current())return;
+      clearTimeout(retryTimer);uploading=true;attempts++;voiceUI('processing','Transcribing…','Microphone off · converting audio into editable text.');
+      requestController=new AbortController();let timedOut=false;const timeout=setTimeout(()=>{timedOut=true;requestController.abort();},90000);
+      try{
+        const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';
+        for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        const headers=await auth.headers();if(!current())return;
+        const res=await fetch(apiUrl('/api/transcribe'),{method:'POST',headers,cache:'no-store',body:JSON.stringify({audio:btoa(binary)}),signal:requestController.signal});
+        const data=await res.json().catch(()=>null);if(!current())return;
+        if(!res.ok){
+          const message=data?.error||('Cloud transcription returned HTTP '+res.status+'.');
+          if([408,500,502,503,504].includes(res.status)){retryable(message);return;}
+          showToast(message);cleanup();return;
+        }
+        if(typeof data?.text!=='string'||!data.text.trim()){showToast('No speech detected. Try again.');cleanup();return;}
+        const prefix=els.input.value;els.input.value=(prefix+(prefix?' ':'')+data.text.trim()).slice(0,els.input.maxLength);els.input.dispatchEvent(new Event('input',{bubbles:true}));cleanup();
+      }catch(e){if(current())retryable(timedOut?'The transcription request timed out.':'Could not connect to cloud transcription. Check your connection.');}
+      finally{clearTimeout(timeout);uploading=false;}
+    };
+    const control={session,stop:()=>{if(recorder?.state==='recording')recorder.stop();else if(!uploading&&blob)void upload();else if(!blob&&!uploading)cleanup();},retry:()=>void upload(),abort:()=>{if(recorder?.state==='recording')recorder.stop();cleanup();}};
     recognition=control;voiceUI('opening','Opening microphone…','Waiting for microphone access.');
     try{
       stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      if(cancelled){cleanup();return;}
-      recorder=new MediaRecorder(stream,{audioBitsPerSecond:64000});
-      recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
-      recorder.onerror=()=>{cancelled=true;cleanup();showToast('Could not record audio.');};
-      recorder.onstop=async()=>{
-        clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());
-        if(cancelled){cleanup();return;}
-        voiceUI('processing','Transcribing…','Microphone off · converting audio into editable text.');
-        try{
-          const blob=new Blob(parts,{type:recorder.mimeType});parts=[];
-          if(!blob.size||blob.size>500000)throw Error('Recording is empty or too large.');
-          const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';
-          for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-          const res=await fetch(apiUrl('/api/transcribe'),{method:'POST',headers:await window.EchoAuth.headers(),body:JSON.stringify({audio:btoa(binary)}),signal:AbortSignal.any([transcription.signal,AbortSignal.timeout(45000)])});
-          const data=await res.json();if(!res.ok)throw Error(data.error||'Transcription failed.');
-          if(!cancelled&&recognition===control){els.input.value=(prefix+(prefix?' ':'')+data.text).slice(0,els.input.maxLength);els.input.dispatchEvent(new Event('input',{bubbles:true}));}
-        }catch(e){if(!cancelled)showToast(e.message||'Cloud transcription failed.');}finally{cleanup();}
-      };
-      recorder.start();voiceUI('listening','Listening…','Whisper · click microphone to stop · up to 15 seconds');timer=setTimeout(()=>control.stop(),15000);
+      if(!current()){cleanup();return;}
+      const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(x=>MediaRecorder.isTypeSupported?.(x));
+      recorder=new MediaRecorder(stream,{audioBitsPerSecond:48000,...(mime?{mimeType:mime}:{})});
+      recorder.ondataavailable=e=>{if(!current()||!e.data.size)return;totalBytes+=e.data.size;if(totalBytes>VOICE_MAX_BYTES){showToast('Recording exceeded the upload size limit. Try a shorter recording.');control.abort();return;}parts.push(e.data);};
+      recorder.onerror=()=>{cleanup();showToast('Could not record audio.');};
+      recorder.onstop=()=>{releaseMic();if(!current()){cleanup();return;}blob=new Blob(parts,{type:recorder.mimeType});parts=[];if(!blob.size||blob.size>VOICE_MAX_BYTES){showToast('Recording is empty or too large.');cleanup();return;}void upload();};
+      recorder.start(1000);voiceUI('listening','Listening…','Whisper · click microphone to stop · up to 60 seconds');timer=setTimeout(()=>control.stop(),VOICE_MAX_MS);
     }catch(e){cleanup();showToast(e?.name==='NotAllowedError'?'Microphone permission was denied.':'Could not open microphone.');}
   }
   function dictate(){
@@ -1025,6 +1040,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }
   }
   function openPreferences(showModels) {
+    $('cloud-voice-consent').disabled=!window.EchoAuth?.hasGoogleSession();$('cloud-voice-consent').checked=!!window.EchoAuth?.voiceConsent();
     closeModelPicker();
     els.instructions.value = instructions;
     $('wide-reading').checked=wideReading;
@@ -1042,6 +1058,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('clear-creative').addEventListener('click',()=>{els.model.value=lastChatModel;els.model.dispatchEvent(new Event('change',{bubbles:true}));els.input.focus();});
     $('voice-input').addEventListener('click',dictate);
     $('voice-cancel').addEventListener('click',()=>recognition?.abort());
+    $('voice-retry').addEventListener('click',()=>recognition?.retry?.());
     bindStudio();chatSearch.bind();
     $('open-sidebar').addEventListener('click',openSidebar);
 
@@ -1068,6 +1085,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if (e.submitter?.value !== 'save') return;
       instructions=els.instructions.value.trim().slice(0,1200);
       autoFallback=$('auto-model-fallback').checked;
+      if(window.EchoAuth?.hasGoogleSession()){window.EchoAuth.setVoiceConsent($('cloud-voice-consent').checked);if(!$('cloud-voice-consent').checked&&recognition?.session)recognition.abort();}
       persist();showToast('Preferences saved.');
     });
     $('export-chat').addEventListener('click',exportChat);
@@ -1083,6 +1101,6 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   workspace.bind({toast:showToast,change:updateSend,isGenerating:()=>generating,getPrompt:()=>els.input.value,prompt:value=>{els.input.value=value;resizeInput();updateSend();els.input.focus();}});
   load();bind();
-  const applyAccount=()=>{if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();} };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
+  const applyAccount=()=>{if(recognition?.session&&recognition.session!==window.EchoAuth?.voiceSession())recognition.abort();if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();} };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
   renderAll();resizeInput();void checkHealth();
 })();

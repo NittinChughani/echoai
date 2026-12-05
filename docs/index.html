@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=vazel-6">
+  <link rel="stylesheet" href="./styles.css?v=vazel-7">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <script src="./config.js?v=firebase-1"></script>
   <script defer src="./motion.js?v=resonance-3"></script>
@@ -24,8 +24,8 @@
   <script defer src="./video-recovery.js?v=3"></script>
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=2"></script>
-  <script defer src="./auth.js?v=6"></script>
-  <script defer src="./app.js?v=vazel-6"></script>
+  <script defer src="./auth.js?v=7"></script>
+  <script defer src="./app.js?v=vazel-7"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -145,7 +145,7 @@
               </div>
               <p id="file-status" class="file-status" role="status" aria-live="polite" hidden></p>
             </div>
-            <div id="creative-mode" class="creative-mode" hidden><span id="creative-label"></span><button id="clear-creative" type="button" aria-label="Return to normal chat">×</button></div><div id="voice-status" class="voice-status" data-phase="idle" hidden><span class="voice-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span><span class="voice-status-copy"><strong id="voice-state" role="status" aria-live="polite"></strong><small id="voice-detail"></small></span><button type="button" id="voice-cancel" class="secondary-btn" hidden>Cancel</button></div><label class="sr-only" for="message-input">Message ECHO</label>
+            <div id="creative-mode" class="creative-mode" hidden><span id="creative-label"></span><button id="clear-creative" type="button" aria-label="Return to normal chat">×</button></div><div id="voice-status" class="voice-status" data-phase="idle" hidden><span class="voice-resonance" aria-hidden="true"><i style="--bar:12;--order:0"></i><i style="--bar:22;--order:1"></i><i style="--bar:35;--order:2"></i><i style="--bar:19;--order:3"></i><i style="--bar:44;--order:4"></i><i style="--bar:27;--order:5"></i><i style="--bar:35;--order:6"></i><i style="--bar:22;--order:7"></i><i style="--bar:12;--order:8"></i></span><span class="voice-status-copy"><strong id="voice-state" role="status" aria-live="polite"></strong><small id="voice-detail"></small></span><button type="button" id="voice-retry" class="secondary-btn" hidden>Retry</button><button type="button" id="voice-cancel" class="secondary-btn" hidden>Cancel</button></div><label class="sr-only" for="message-input">Message ECHO</label>
             <textarea id="message-input" placeholder="Ask ECHO anything..." rows="1" maxlength="6500" spellcheck="true"></textarea>
             <div class="composer-toolbar">
               <div class="composer-left">
@@ -190,6 +190,7 @@
         </div>
       </details>
       <label class="recovery-setting" for="auto-model-fallback"><span><strong>Automatic model fallback</strong><small>If a temporary connection failure persists, ECHO can try an alternate model. Your selected mode stays unchanged. Usage limits are respected.</small></span><input type="checkbox" id="auto-model-fallback" checked></label>
+      <label class="recovery-setting" for="cloud-voice-consent"><span><strong>Allow cloud voice transcription</strong><small>Send microphone recordings of up to 60 seconds to Cloudflare Workers AI to convert speech to text. ECHO does not persist audio. Avoid sensitive information and recording others without permission. Saved only for your signed-in account on this browser.</small></span><input type="checkbox" id="cloud-voice-consent" disabled></label>
       <label class="recovery-setting" for="wide-reading"><span><strong>Wide reading layout</strong><small>Give long answers and code more horizontal space.</small></span><input type="checkbox" id="wide-reading"></label><label class="setting-label" for="instructions-input">How should ECHO respond?</label>
       <textarea id="instructions-input" maxlength="1200" rows="5" placeholder="Example: Explain things step by step and give code examples when useful."></textarea>
       <div class="settings-tip"><svg><use href="#i-shield"/></svg><span>Conversations are stored in this browser. Your prompts are sent to the AI provider to generate answers; avoid sharing sensitive personal information.</span></div>
