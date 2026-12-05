@@ -27,6 +27,8 @@ jobs:
           node --test tests/*.test.cjs
       - name: Install reviewed Wrangler release
         run: npm install --no-save --no-package-lock wrangler@4.171.0
+      - name: Test SQLite snapshot retention in local Workers runtime
+        run: node tests/backup-runtime.cjs
       - name: Validate Worker bundle without publishing
         run: npx --no-install wrangler deploy --dry-run --outdir /tmp/echo-worker-dry-run
       - name: Deploy existing Worker with guest trial enabled and images disabled
@@ -45,7 +47,7 @@ jobs:
               -H 'Origin: https://nittinchughani.github.io' \
               -H 'Cache-Control: no-cache' \
               "https://echo-ai.kingnkc18.workers.dev/api/health?probe=$attempt-$(date +%s)" > /tmp/echo-health.json; then
-              if node -e "const h=require('/tmp/echo-health.json'); console.log(JSON.stringify({ready:h.ready,accountSetupReady:h.accountSetupReady,visitorsNeedLogin:h.visitorsNeedLogin,imageGeneration:h.imageGeneration,encryptedBackup:h.encryptedBackup})); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false||h.encryptedBackup!==false)process.exit(1)"; then
+              if node -e "const h=require('/tmp/echo-health.json'); console.log(JSON.stringify({ready:h.ready,accountSetupReady:h.accountSetupReady,visitorsNeedLogin:h.visitorsNeedLogin,imageGeneration:h.imageGeneration,encryptedBackup:h.encryptedBackup})); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false||h.encryptedBackup!==true)process.exit(1)"; then
                 exit 0
               fi
             fi
@@ -72,6 +74,11 @@ jobs:
           if(res.status!==403||data.code!=='sign_in_required')throw Error('Firebase lookup did not reject the invalid token as expected. Review safe diagnostic code.');
           NODE
 
+      - name: Verify live unauthenticated cloud backup is rejected
+        run: |
+          status=$(curl --silent --show-error -o /tmp/echo-backup-auth.json -w '%{http_code}' -X POST -H 'Origin: https://nittinchughani.github.io' -H 'Content-Type: application/json' --data '{"action":"get"}' 'https://echo-ai.kingnkc18.workers.dev/api/backup')
+          test "$status" = "403"
+          node -e "const h=require('/tmp/echo-backup-auth.json'); if(h.code!=='sign_in_required')throw Error('Cloud backup did not reject unauthenticated access')"
       - name: Verify live guest cannot access restricted modes
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-guest.json -w '%{http_code}' \
@@ -87,13 +94,13 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           if ! test -x node_modules/.bin/wrangler; then exit 0; fi
-          npx --no-install wrangler deploy --var ECHO_AUTH_REQUIRED:0 --var ECHO_IMAGE_ENABLED:0 --var ECHO_BACKUP_ENABLED:0
+          npx --no-install wrangler deploy --var ECHO_AUTH_REQUIRED:1 --var ECHO_IMAGE_ENABLED:0 --var ECHO_BACKUP_ENABLED:0
           for attempt in $(seq 1 12); do
             if curl --fail --silent --show-error --max-time 8 \
               -H 'Origin: https://nittinchughani.github.io' \
               -H 'Cache-Control: no-cache' \
               "https://echo-ai.kingnkc18.workers.dev/api/health?rollback=$attempt-$(date +%s)" > /tmp/echo-rollback.json && \
-              node -e "const h=require('/tmp/echo-rollback.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==false||h.imageGeneration!==false||h.encryptedBackup!==false)process.exit(1); console.log('Rollback flags and account readiness verified.')"; then
+              node -e "const h=require('/tmp/echo-rollback.json'); if(h.ready!==true||h.accountSetupReady!==true||h.visitorsNeedLogin!==true||h.imageGeneration!==false||h.encryptedBackup!==false)process.exit(1); console.log('Rollback flags and account readiness verified.')"; then
               exit 0
             fi
             sleep 5

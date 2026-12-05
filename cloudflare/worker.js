@@ -4,6 +4,7 @@
    No API credentials are stored in this script. See AUTH_DEPLOYMENT.md.
 */
 const MAX_BACKUP_CIPHER=410000;
+const BACKUP_RETENTION_MS=30*24*60*60*1000;
 const SITE_ORIGIN = 'https://nittinchughani.github.io';
 // Use standard hosted models, subject to free-tier availability.
 const MAX_BODY_BYTES = 750_000;
@@ -224,15 +225,44 @@ async function authorize(request,env,origin,restricted=false,forceAuth=false) {
 }
 class GuestTrial {
   constructor(state){this.storage=state.storage;}
+  // SQLite-backed storage: alarm operations participate in the transaction.
+  async expireBackup(tx){
+    let revision=Number(await tx.get('revision')||0);
+    let envelope=await tx.get('backup'),expiresAt=await tx.get('backupExpiresAt');
+    const now=Date.now();
+    if(envelope){
+      // Pilot snapshots written before the retention release acquire an expiry
+      // on their next authenticated access, rather than being silently erased.
+      if(!Number.isSafeInteger(expiresAt)||expiresAt<=0){
+        expiresAt=now+BACKUP_RETENTION_MS;
+        await tx.put('backupExpiresAt',expiresAt);
+        await this.storage.setAlarm(expiresAt);
+      }
+      if(expiresAt<=now){
+        await tx.delete('backup');
+        await tx.delete('backupExpiresAt');
+        await tx.put('revision',++revision);
+        await this.storage.deleteAlarm();
+        envelope=null;expiresAt=null;
+      }
+    }
+    return {revision,envelope:envelope||null,expiresAt:envelope?expiresAt:null};
+  }
+  async alarm(){
+    await this.storage.transaction(async tx=>{
+      const current=await this.expireBackup(tx);
+      if(current.envelope)await this.storage.setAlarm(current.expiresAt);
+      else await this.storage.deleteAlarm();
+    });
+  }
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(request.method!=='POST')return new Response(null,{status:404});
     if(path==='/backup'){
       const data=await request.json();
       return this.storage.transaction(async tx=>{
-        const revision=Number(await tx.get('revision')||0);
-        const envelope=await tx.get('backup'),closed=await tx.get('closed');
-        if(data.action==='get')return Response.json({envelope:envelope||null,revision,closed:!!closed});
+        const {revision,envelope,expiresAt}=await this.expireBackup(tx),closed=await tx.get('closed');
+        if(data.action==='get')return Response.json({envelope,revision,expiresAt,closed:!!closed});
         // Never silently destroy the only backup before Firebase deletion. The
         // owner must explicitly delete the snapshot first; then seal the empty store.
         if(data.action==='prepare-delete'||data.action==='purge'){
@@ -248,8 +278,13 @@ class GuestTrial {
         }
         if(data.action==='put'&&closed)return Response.json({error:'Cloud backup is closed for this account. Reopen the empty store after signing in again.'},{status:409});
         if(['put','delete'].includes(data.action)&&data.revision!==revision)return Response.json({error:'Cloud backup changed. Review the latest snapshot before retrying.',revision},{status:409});
-        if(data.action==='delete'){await tx.delete('backup');await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
-        if(data.action==='put'){await tx.put('backup',data.envelope);await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
+        if(data.action==='delete'){await tx.delete('backup');await tx.delete('backupExpiresAt');await this.storage.deleteAlarm();await tx.put('revision',revision+1);return Response.json({ok:true,revision:revision+1});}
+        if(data.action==='put'){
+          const expiry=Date.now()+BACKUP_RETENTION_MS;
+          await tx.put('backup',data.envelope);await tx.put('backupExpiresAt',expiry);
+          await this.storage.setAlarm(expiry);await tx.put('revision',revision+1);
+          return Response.json({ok:true,revision:revision+1,expiresAt:expiry});
+        }
         return Response.json({error:'Invalid backup operation.'},{status:400});
       });
     }
@@ -274,6 +309,7 @@ async function accountBackup(request,env,origin){
     if(!['get','put','delete','purge','prepare-delete','reopen'].includes(data?.action))return err('Invalid backup operation.',400,origin);
     if(['put','reopen'].includes(data.action)&&!BACKUP_WRITE_READY(env,access.user))return err('Encrypted cloud uploads are not enabled for this account.',503,origin);
     if(['purge','prepare-delete','reopen'].includes(data.action)&&(!Number.isInteger(access.authTime)||Math.floor(Date.now()/1000)-access.authTime>240))return json({error:'Sign out and sign in again before deleting account data.',code:'recent_login_required'},403,origin);
+    if(data.action==='put'&&data.retentionVersion!==1)return err('Refresh ECHO and confirm the 30-day cloud snapshot retention policy before uploading.',409,origin);
     if(data.action==='put'&&!validBackupEnvelope(data.envelope))return err('Invalid encrypted backup.',400,origin);
     if(['put','delete'].includes(data.action)&&(!Number.isSafeInteger(data.revision)||data.revision<0))return err('A current backup revision is required.',400,origin);
     const stub=env.GUEST_TRIAL.get(env.GUEST_TRIAL.idFromName('backup:v1:'+access.user));
