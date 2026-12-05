@@ -25,7 +25,10 @@
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=2"></script>
   <script defer src="./auth.js?v=7"></script>
-  <script defer src="./app.js?v=vazel-7"></script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./workspace-plus.css?v=1">
+  <script defer src="./workspace-plus.js?v=1"></script>
+  <script defer src="./app.js?v=workspace-1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
@@ -75,6 +78,7 @@
         <button class="sidebar-action" id="open-settings"><svg><use href="#i-settings"/></svg><span>Preferences</span><svg class="small-chevron"><use href="#i-chevron-down"/></svg></button>
         <button class="sidebar-action sidebar-workspace-trigger" id="sidebar-workspace-trigger" type="button" aria-expanded="false" aria-controls="sidebar-workspace-tools"><svg><use href="#i-panel-open"/></svg><span>Workspace</span><svg class="small-chevron"><use href="#i-chevron-down"/></svg></button>
         <div id="sidebar-workspace-tools" class="sidebar-workspace-tools" hidden>
+          <button type="button" class="studio-nav" id="plus-workspace"><svg><use href="#i-panel-open"/></svg><span>ECHO Studio</span></button>
       <button class="studio-nav" id="temporary-chat" type="button"><svg><use href="#i-shield"/></svg><span>Temporary chat</span></button>
       <button class="studio-nav" id="open-highlights" type="button"><svg><use href="#i-bookmark"/></svg><span>Highlights</span></button>
       <button class="studio-nav" id="open-palette" type="button"><svg><use href="#i-search"/></svg><span>Command palette</span><kbd>Ctrl K</kbd></button>
@@ -180,7 +184,7 @@
   <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
     <form method="dialog" id="settings-form">
       <div class="dialog-heading"><span><span class="dialog-kicker">PERSONALIZE YOUR SPACE</span><strong id="settings-heading">Preferences</strong></span><button class="icon-btn" value="cancel" aria-label="Close preferences"><svg><use href="#i-x"/></svg></button></div>
-      <p class="dialog-intro">Make ECHO feel like your kind of workspace. Saved only in this browser.</p>
+      <p class="dialog-intro">Make ECHO feel like your kind of workspace. Saved only in this browser.</p><label class="setting-label" for="plus-settings-search">Find a setting</label><input type="search" id="plus-settings-search" placeholder="Search preferences" autocomplete="off">
       <details class="model-guide" id="model-guide">
         <summary>Which ECHO model should I use?<span>Compare modes</span></summary>
         <div class="model-guide-body">
@@ -224,6 +228,8 @@
   <dialog id="palette-dialog" class="file-dialog studio-dialog palette-dialog" aria-labelledby="palette-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="palette-title">Command palette</h2></div><form method="dialog"><button class="file-close" aria-label="Close command palette">×</button></form></div><input id="palette-search" type="search" placeholder="Find a chat or command…" aria-label="Search commands" autocomplete="off"><div id="palette-results" class="studio-list"></div></dialog>
   <dialog id="status-dialog" class="file-dialog studio-dialog" aria-labelledby="status-title"><div class="file-dialog-head"><div><span class="file-kicker">SERVICE STATUS</span><h2 id="status-title">Connection</h2><p id="status-description"></p></div><form method="dialog"><button class="file-close" aria-label="Close service status">×</button></form></div><div class="status-information"><strong id="status-current"></strong><p>A reachable gateway does not guarantee model availability. ECHO uses a shared free AI allowance; temporary failures and provider limits are possible.</p><p>Recovery retries are bounded, your question stays in the conversation, and partial answers are preserved.</p></div><button type="button" class="secondary-btn" id="refresh-status">Check connection</button></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="plus-dialog" class="file-dialog studio-dialog plus-dialog" aria-labelledby="plus-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="plus-title">Workspace</h2><p>Local-first workspace · free access</p></div><form method="dialog"><button class="file-close" aria-label="Close ECHO Studio">×</button></form></div><nav id="plus-tabs" class="plus-tabs" aria-label="Studio tools"></nav><div id="plus-body"></div></dialog>
+  <aside id="plus-canvas" class="plus-canvas" hidden aria-label="ECHO Canvas"><header><div><span class="file-kicker">ECHO CANVAS</span><strong>Editor & preview</strong></div><button type="button" class="secondary-btn" id="plus-canvas-close">Close</button></header><div class="plus-tools"><select id="plus-canvas-mode" aria-label="Canvas format"><option value="text">Document / code</option><option value="html">Static HTML</option><option value="diagram">Diagram (A → B)</option><option value="chart">Chart (label,value)</option></select><button type="button" class="secondary-btn" id="plus-canvas-download">Download</button><button type="button" class="secondary-btn" id="plus-canvas-insert">Use in chat</button></div><textarea id="plus-canvas-input" aria-label="Canvas editor" spellcheck="false" maxlength="60000"></textarea><div id="plus-canvas-preview" class="plus-preview" aria-label="Canvas preview"></div></aside>
   <dialog id="echo-auth-dialog" class="file-dialog studio-dialog" aria-labelledby="echo-auth-title">
     <div class="file-dialog-head"><div><span class="file-kicker">ECHO ACCOUNT</span><h2 id="echo-auth-title">Continue with Google</h2><p id="echo-auth-note">Unlock the full ECHO experience. No subscription required.</p></div><form method="dialog"><button class="file-close" aria-label="Close account dialog">×</button></form></div>
     <p id="echo-auth-status" role="status"></p>

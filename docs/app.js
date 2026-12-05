@@ -75,9 +75,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     // Keep a bounded amount of history because browsers impose storage limits.
     try {
       const data = chats.slice(0, MAX_CHATS).map(c => ({
-        id: c.id, title: c.title, updated: c.updated, pinned:!!c.pinned, titleSource:c.titleSource||'manual', titleAttempted:!!c.titleAttempted,
+        id: c.id, title: c.title, updated: c.updated, pinned:!!c.pinned,projectId:c.projectId||null,folder:c.folder||'active', titleSource:c.titleSource||'manual', titleAttempted:!!c.titleAttempted,
         messages: c.messages.filter(m => m.status === 'done' || m.role === 'user' || (m.videoPlan&&m.status==='error')).slice(-55)
-          .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.highlighted?{highlighted:true}:{}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}), ...(m.videoMode?{videoMode:true}:{}), ...(m.imageMode?{imageMode:true}:{}), ...(m.imageId?{imageId:m.imageId}:{}), ...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan,videoFailed:m.status==='error'}: {}) }))
+          .map(m => ({ role: m.role, content: m.content, ...(m.actualMode ? {actualMode:m.actualMode, requestedMode:m.requestedMode} : {}), ...(m.interrupted ? {interrupted:true} : {}), ...(m.highlighted?{highlighted:true}:{}),...(m.versions?.length?{versions:m.versions.slice(0,5),versionIndex:m.versionIndex||0}:{}), ...(m.fileNames?.length ? {fileNames:m.fileNames.slice(0,4)} : {}), ...(m.videoMode?{videoMode:true}:{}), ...(m.imageMode?{imageMode:true}:{}), ...(m.imageId?{imageId:m.imageId}:{}), ...(m.videoId&&m.videoPlan?{videoId:m.videoId,videoPlan:m.videoPlan,videoFailed:m.status==='error'}: {}) }))
       }));
       localStorage.setItem(DATA_KEY, JSON.stringify(data));
       localStorage.setItem(PREF_KEY, JSON.stringify({ theme, model: ['image','video'].includes(model)?lastChatModel:model, instructions, autoFallback, sidebarCollapsed, wideReading, reasoningEffort }));
@@ -88,10 +88,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const saved = readJson(DATA_KEY, []);
     if (Array.isArray(saved)) chats = saved.filter(c => c && typeof c.id === 'string' && typeof c.title === 'string' && Array.isArray(c.messages))
       .slice(0, MAX_CHATS).map(c => ({
-        id: c.id, title: c.title.slice(0, 100), updated: Number(c.updated) || Date.now(), pinned:c.pinned===true,
+        id: c.id, title: c.title.slice(0, 100), updated: Number(c.updated) || Date.now(), pinned:c.pinned===true,projectId:typeof c.projectId==='string'?c.projectId.slice(0,100):null,folder:['archive','trash'].includes(c.folder)?c.folder:'active',
         titleSource:['local','generated','manual','branch'].includes(c.titleSource)?c.titleSource:'manual',titleAttempted:c.titleAttempted===true,
         messages: c.messages.filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
-          .slice(-55).map(m => ({ role: m.role, content: m.content.slice(0, 24000), status: 'done', ...(m.role === 'assistant' && Object.hasOwn(MODE_LABEL,m.actualMode) ? {actualMode:m.actualMode, requestedMode:Object.hasOwn(MODE_LABEL,m.requestedMode)?m.requestedMode:m.actualMode} : {}), ...(m.role === 'assistant' && m.interrupted === true ? {interrupted:true} : {}), ...(m.role==='assistant'&&m.highlighted===true?{highlighted:true}:{}), ...(m.role==='user'&&Array.isArray(m.fileNames)?{fileNames:m.fileNames.filter(x=>typeof x==='string').slice(0,4).map(x=>x.slice(0,160))}:{}), ...(m.role==='user'&&m.videoMode===true?{videoMode:true}:{}), ...(m.role==='user'&&m.imageMode===true?{imageMode:true}:{}), ...(m.role==='assistant'&&typeof m.imageId==='string'?{imageId:m.imageId.slice(0,100)}:{}), ...restoreVideo(m) }))
+          .slice(-55).map(m => ({ role: m.role, content: m.content.slice(0, 24000), status: 'done', ...(m.role === 'assistant' && Object.hasOwn(MODE_LABEL,m.actualMode) ? {actualMode:m.actualMode, requestedMode:Object.hasOwn(MODE_LABEL,m.requestedMode)?m.requestedMode:m.actualMode} : {}), ...(m.role === 'assistant' && m.interrupted === true ? {interrupted:true} : {}), ...(m.role==='assistant'&&m.highlighted===true?{highlighted:true}:{}), ...(m.role==='user'&&Array.isArray(m.fileNames)?{fileNames:m.fileNames.filter(x=>typeof x==='string').slice(0,4).map(x=>x.slice(0,160))}:{}), ...(m.role==='user'&&m.videoMode===true?{videoMode:true}:{}), ...(m.role==='user'&&m.imageMode===true?{imageMode:true}:{}), ...(m.role==='assistant'&&typeof m.imageId==='string'?{imageId:m.imageId.slice(0,100)}:{}), ...restoreVideo(m),...(window.EchoPlus?.restoreVersions(m)||{}) }))
       }));
     // Migrate only titles matching the old first-message truncation.
     if(Array.isArray(saved))for(const chat of chats){const old=saved.find(c=>c?.id===chat.id);const first=chat.messages.find(m=>m.role==='user');if(old&&!old.titleSource&&first&&chat.title===first.content.replace(/\s+/g,' ').slice(0,48)){chat.title=titles.local(first.content,first.fileNames);chat.titleSource='local';chat.titleAttempted=true;}}
@@ -240,7 +240,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const id=pendingDelete;pendingDelete=null;if(!id||$('delete-dialog').returnValue!=='delete')return;
     if(activeId===id)cancelTitleRequest();
     if(activeId===id&&generating)stopGeneration();
-    workspace.forget(id);chats=chats.filter(c=>c.id!==id);
+    const removed=chats.find(c=>c.id===id);workspace.forget(id);for(const m of removed?.messages||[]){if(m.videoId)video.forget(m.videoId);if(m.imageId&&imageMedia.has(m.imageId)){URL.revokeObjectURL(imageMedia.get(m.imageId));imageMedia.delete(m.imageId);}}chats=chats.filter(c=>c.id!==id);
     if(activeId===id){activeId=null;workspace.switchChat(null);}
     persist();renderAll();showToast('Conversation deleted.');
   }
@@ -254,9 +254,10 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('chat-actions-title').textContent=chat.title;
     list.append(makeButton('Rename conversation',()=>{dlg.close();editDialog('Rename conversation','Choose a recognizable title.',chat.title,100,value=>{chat.title=value;chat.titleSource='manual';chat.titleAttempted=true;persist();renderAll();},'Save name');},'studio-menu-item','pen'),
       makeButton(chat.pinned?'Unpin conversation':'Pin conversation',()=>{dlg.close();chat.pinned=!chat.pinned;persist();renderHistory();},'studio-menu-item','pin'),
-      makeButton('Delete conversation',()=>{dlg.close();deleteChat(chat.id);},'studio-menu-item danger-text','trash'));
+      makeButton('Move to project',()=>{dlg.close();window.EchoPlus?.assign(chat);},'studio-menu-item'),makeButton('Archive conversation',()=>{dlg.close();moveFolder(chat,'archive');},'studio-menu-item'),makeButton('Move to trash',()=>{dlg.close();moveFolder(chat,'trash');},'studio-menu-item'),makeButton('Delete conversation',()=>{dlg.close();deleteChat(chat.id);},'studio-menu-item danger-text','trash'));
     dlg.showModal();
   }
+  function moveFolder(chat,folder){if(generating)return showToast('Finish the current response first.');chat.folder=folder;if(activeId===chat.id&&folder!=='active')startNewChat();persist();renderAll();showToast(folder==='active'?'Conversation restored.':folder==='archive'?'Conversation archived.':'Moved to trash.');}
   function dateGroup(chat){
     if(chat.pinned)return 'Pinned';
     const today=new Date();today.setHours(0,0,0,0);
@@ -265,9 +266,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     return chat.updated>=+today?'Today':chat.updated>=+yesterday?'Yesterday':chat.updated>=+week?'Previous 7 days':'Older';
   }
   function renderHistory(){
-    els.chatCount.textContent=String(chats.length);els.history.replaceChildren();
+    els.chatCount.textContent=String(chats.filter(c=>(c.folder||'active')==='active').length);els.history.replaceChildren();
     const q=els.search.value.toLowerCase().trim();
-    const filtered=[...chats].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||b.updated-a.updated).filter(c=>c.title.toLowerCase().includes(q));
+    const filtered=[...chats].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||b.updated-a.updated).filter(c=>(c.folder||'active')==='active'&&(!window.EchoPlus?.projectFilter()||c.projectId===window.EchoPlus.projectFilter())&&c.title.toLowerCase().includes(q));
     if(!filtered.length){const empty=document.createElement('div');empty.className='history-empty';empty.textContent=q?'No matching conversations.':'Your conversations will appear here.';els.history.append(empty);return;}
     let lastGroup='';
     for(const chat of filtered){
@@ -299,7 +300,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if(message.role!=='user'||message.fileNames?.length)return showToast('For a file-based edit, reattach the files in a new chat.');
       messages[messages.length-1]={role:'user',content:edited,status:'done',...(message.videoMode?{videoMode:true}:{}),...(message.imageMode?{imageMode:true}:{})};
     }
-    const chat={id:uid(),title:(edited!==undefined?'Edit · ':'Branch · ')+original.title.slice(0,85),updated:Date.now(),messages,pinned:false,titleSource:'branch',titleAttempted:true};
+    const chat={id:uid(),title:(edited!==undefined?'Edit · ':'Branch · ')+original.title.slice(0,85),updated:Date.now(),messages,pinned:false,titleSource:'branch',titleAttempted:true,projectId:original.projectId||null,folder:'active'};
     addSavedChat(chat);activeId=chat.id;workspace.switchChat(chat.id);els.input.value='';resizeInput();persist();renderAll();
     showToast('Original conversation preserved.');
     cancelTitleRequest();
@@ -443,6 +444,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (message.content && message.status === 'done'&&!message.videoId) {
       const copy = document.createElement('button'); copy.type='button';copy.className='message-action';copy.innerHTML=icon('copy')+' Copy';
       copy.addEventListener('click', () => copyText(message.content)); actions.append(copy);
+      if(message.role==='assistant'&&!message.imageId&&!message.videoId){actions.append(makeButton('Canvas',()=>window.EchoPlus?.canvas(message.content),'message-action'),makeButton('Read aloud',()=>window.EchoPlus?.speak(message.content),'message-action'));if(message.versions?.length>1){const v=message.versionIndex||0;const prev=makeButton('‹',()=>switchVersion(message,v-1),'message-action');prev.disabled=v===0;const next=makeButton('›',()=>switchVersion(message,v+1),'message-action');next.disabled=v>=message.versions.length-1;const label=document.createElement('span');label.className='plus-version-label';label.textContent=(v+1)+' / '+message.versions.length;actions.append(prev,label,next);}}
       if (message.role === 'assistant' && index === messages.length - 1) {
         const regenerate = document.createElement('button');regenerate.type='button';regenerate.className='message-action';regenerate.innerHTML=icon('refresh')+' Regenerate';
         regenerate.addEventListener('click', regenerateAnswer);actions.append(regenerate);
@@ -456,6 +458,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     return el;
   }
   function scrollBottom() { els.view.scrollTop = els.view.scrollHeight; }
+  function switchVersion(message,index){if(generating||!message.versions?.[index])return;const selected=message.versions[index];message.content=selected.content;message.actualMode=selected.actualMode;message.requestedMode=selected.requestedMode;message.versionIndex=index;persist();renderMessages(false,false);}
   function renderMessages(newTurn=false,scroll=true) {
     const chat = activeChat();
     chatSearch.setChat(chat?.id||null);
@@ -561,7 +564,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function makeChatIfNeeded(firstPrompt,files=[]) {
     let chat = activeChat();
     if (chat) return chat;
-    chat = {id:uid(),title:temporaryMode?'Temporary conversation':titles.local(firstPrompt,files),titleSource:'local',titleAttempted:false,updated:Date.now(),messages:[]};
+    chat = {id:uid(),title:temporaryMode?'Temporary conversation':titles.local(firstPrompt,files),titleSource:'local',titleAttempted:false,updated:Date.now(),messages:[],projectId:temporaryMode?null:(window.EchoPlus?.projectFilter()||null),folder:'active'};
     if(temporaryMode){temporaryChat=chat;}else addSavedChat(chat);
     activeId=chat.id;
     return chat;
@@ -752,8 +755,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const myController=controller;
     const signal=myController.signal;
     const packet=chat.messages.at(-1)?.filePacket;
-    const requestedMode=packet?.image?(model==='developer'?'developer':'balanced'):model==='video'?'balanced':model;
-    const preference=instructions;
+    const requestedMode=packet?.image?(model==='developer'?'developer':'balanced'):model==='video'?'balanced':window.EchoAuth?.guest()?'quick':(window.EchoPlus?.routeModel(chat.messages.at(-1)?.content,model)||model);
+    const preference=window.EchoPlus?.instructions(instructions,chat.projectId,chat.title==='Temporary conversation')||instructions;
     const allowFallback=useCloudflare&&autoFallback&&!packet?.image&&!window.EchoAuth?.guest();
     const extended=['advanced','developer'].includes(requestedMode),effort=extended&&requestedMode==='advanced'?reasoningEffort:'medium';
     const deadline=Date.now()+(extended?300000:TOTAL_RESPONSE_MS);
@@ -761,6 +764,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const requestMessages=chat.messages.filter(m=>m.role==='user'||(m.role==='assistant'&&m.status==='done'))
       .slice(-14).map(m=>({role:m.role,content:m.content.slice(0,extended?(m.role==='user'?12000:24000):6500)}));
     if(packet&&requestMessages.length)requestMessages.at(-1).content=packet.prompt;
+    const previous=chat.pendingVersions;delete chat.pendingVersions;
+    if(previous?.length){target.versions=previous;target.versionIndex=previous.length-1;}
     chat.messages.push(target);
     renderAll(true);
     try{
@@ -815,6 +820,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     }finally{
       if(controller===myController){
         controller=null;generating=false;
+        if(target.versions?.length){if(target.status==='done'&&target.content){target.versions=[...target.versions,{content:target.content,actualMode:target.actualMode,requestedMode:target.requestedMode}].slice(-5);target.versionIndex=target.versions.length-1;}else{const prior=target.versions.at(-1);Object.assign(target,prior,{status:'done',versionIndex:target.versions.length-1});}}
         chat.updated=Date.now();
         persist();renderAll();
       }
@@ -997,13 +1003,14 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if (!chat) return;
     const lastUser=chat.messages.at(-1)?.role==='assistant'?chat.messages.at(-2):chat.messages.at(-1);
     if(lastUser?.fileNames?.length&&!lastUser.filePacket){showToast('Reattach the original files and send the question again. File data is not saved after refresh.');return;}
-    if (chat.messages.at(-1)?.role === 'assistant') chat.messages.pop();
+    if (chat.messages.at(-1)?.role === 'assistant'){const old=chat.messages.pop();if(old.status==='done'&&!old.videoId&&!old.imageId&&!lastUser?.videoMode&&!lastUser?.imageMode)chat.pendingVersions=(old.versions?.length?old.versions:[{content:old.content,actualMode:old.actualMode,requestedMode:old.requestedMode}]).slice(-4);}
     if (chat.messages.at(-1)?.role !== 'user') return;
     persist();void respondAndName(chat);
   }
   function exportChat() {
     const chat = activeChat();
     if (!chat || !chat.messages.length) {showToast('Start a conversation before exporting.');return;}
+    if(window.EchoPlus){els.settings.close();window.EchoPlus.exportDialog(chat);return;}
     const contents = '# '+chat.title+'\n\n'+chat.messages.filter(m => m.status === 'done' || m.role === 'user')
       .map(m => `## ${m.role === 'user' ? 'You' : 'ECHO'}\n\n${m.content}`).join('\n\n---\n\n');
     const blob = new Blob([contents],{type:'text/markdown;charset=utf-8'});
@@ -1094,13 +1101,14 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       if (btn) {const code=btn.closest('pre')?.querySelector('code')?.textContent;if(code) void copyText(code);}
     });
     document.addEventListener('keydown',e=>{
-      if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k') {e.preventDefault();openPalette();}
+      if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()===(window.EchoPlus?.shortcut()||'k')) {e.preventDefault();openPalette();}
       if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='f' && activeChat() && !document.querySelector('dialog[open]')) {e.preventDefault();chatSearch.open();}
       if (e.key==='Escape'&&!document.querySelector('dialog[open]')) {if(chatSearch.isOpen())chatSearch.close(true);else closeSidebar();}
     });
   }
   workspace.bind({toast:showToast,change:updateSend,isGenerating:()=>generating,getPrompt:()=>els.input.value,prompt:value=>{els.input.value=value;resizeInput();updateSend();els.input.focus();}});
   load();bind();
+  window.EchoPlus?.bind({chats:()=>chats,active:activeChat,temporary:()=>temporaryMode,busy:()=>generating||workspace.isBusy(),open:openChat,fresh:startNewChat,persist,render:renderAll,folder:moveFolder,delete:deleteChat,toast:showToast,prompt:value=>{if(generating)return;els.input.value=value.slice(0,els.input.maxLength);resizeInput();updateSend();els.input.focus();},copy:copyText});
   const applyAccount=()=>{if(recognition?.session&&recognition.session!==window.EchoAuth?.voiceSession())recognition.abort();if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();updateSend();} };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
   renderAll();resizeInput();void checkHealth();
 })();
