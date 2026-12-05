@@ -50,7 +50,7 @@ test('optional account preflight requires a genuine Google account even before g
    assert.equal((await handler.fetch(request('/api/account',{}),env)).status,403);
    global.fetch=async()=>Response.json({users:[{localId:'test-user',providerUserInfo:[{providerId:'google.com'}],validSince:String(now)}]});
    const ok=await handler.fetch(request('/api/account',{},{Authorization:'Bearer '+token}),env);
-   assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{verified:true});
+   assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{verified:true,encryptedBackup:false});
    global.fetch=async()=>Response.json({error:{message:'INVALID_ID_TOKEN'}},{status:400});
    assert.equal((await handler.fetch(request('/api/account',{},{Authorization:'Bearer '+token}),env)).status,403);
  }finally{global.fetch=old;}
