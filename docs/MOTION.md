@@ -9,3 +9,5 @@ Tests cover existing file-engine behavior, motion hook state, local browser inte
 The custom model picker includes keyboard navigation, animated entry and selected-state feedback. Connection recovery uses a subtle status animation. No animation delays AI requests.
 
 Studio adds quick confirmation bounce, active-tab underline, reveal mask for rendered visuals, sidebar entry and button hover/press micro-interactions. All remain presentation-only with reduced-motion support; the landing page animation is unchanged. The saved motion vocabulary is not a requirement to animate every control.
+
+Additional Studio interactions include a short confirmation pulse for selected research sources, reveal transitions on scene suggestions and restrained timeline hover feedback. Motion respects reduced-motion settings. Existing welcome animation remains unchanged.
