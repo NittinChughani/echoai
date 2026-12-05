@@ -23,3 +23,19 @@
  .plus-dialog input[type=file]:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 }
 #plus-body input[type=password],#plus-body input[type=file]{max-width:100%;padding:9px;border:1px solid var(--stroke2);background:var(--panel2);color:var(--text);border-radius:8px;font:inherit}
+
+.plus-research-result{display:grid;gap:12px}.plus-research-result:empty{display:none}.plus-citations{display:flex;flex-wrap:wrap;gap:7px}.plus-citations a{font-size:12px;color:var(--accent);overflow-wrap:anywhere}.plus-research-result ol{padding-left:22px}.plus-research-result li p{font-size:12px;color:var(--muted);line-height:1.5}
+@media screen and (prefers-reduced-motion:no-preference){
+.plus-dialog button[data-motion]{position:relative;isolation:isolate;overflow:hidden}
+.plus-dialog button[data-motion]::before{content:'';position:absolute;z-index:-1;inset:0;opacity:0;pointer-events:none;background:var(--accent);transition:transform .24s ease,opacity .2s ease}
+.plus-dialog button[data-motion=fast-forward]:hover::before{opacity:.12;transform:skewX(-25deg) translateX(18%)}
+.plus-dialog button[data-motion=liquid-arrow]:hover::before{opacity:.15;border-radius:40%;transform:scale(1.4) translateX(8%)}
+.plus-dialog button[data-motion=bouncy]:hover{animation:plus-bounce .33s ease-out}
+.plus-dialog button[data-motion=pixel-dissolve]:hover::before{opacity:.12;background:repeating-conic-gradient(var(--accent) 0% 25%,transparent 0% 50%) 0 0/8px 8px}
+.plus-dialog button[data-motion=arrow-reveal]:hover::before{opacity:.15;clip-path:polygon(0 0,78% 0,100% 50%,78% 100%,0 100%);transform:translateX(8%)}
+.plus-dialog button[data-motion=side-swap]:hover::before{opacity:.13;transform:translateX(-15%) skewX(-12deg)}
+.plus-dialog button[data-motion=arrow-shift]:hover{translate:2px 0}
+.plus-dialog button[data-motion=rollover]:hover::before{opacity:.12;transform:translateY(-10%)}
+.plus-dialog button[data-motion=view-finder]:hover::before{opacity:.2;background:transparent;border:2px solid var(--accent);clip-path:polygon(0 0,28% 0,28% 7%,7% 7%,7% 28%,0 28%,0 0,100% 0,100% 28%,93% 28%,93% 7%,72% 7%,72% 0,100% 0,100% 100%,72% 100%,72% 93%,93% 93%,93% 72%,100% 72%,100% 100%,0 100%,0 72%,7% 72%,7% 93%,28% 93%,28% 100%,0 100%)}
+.plus-tabs button{transition:transform .18s ease,background-color .18s ease}.plus-tabs button:hover:not([aria-pressed=true]){transform:translateY(-2px) scale(1.025)}
+}
