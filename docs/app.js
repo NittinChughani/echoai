@@ -642,7 +642,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   class ChatFailure extends Error {
     constructor(message, retryable=false, kind='service', httpStatus=null) {
-      super(message); this.name='ChatFailure'; this.retryable=retryable; this.kind=kind;this.httpStatus=window.EchoErrors.status(httpStatus);
+      super(message); this.name='ChatFailure'; this.retryable=retryable; this.kind=kind;this.httpStatus=Number.isInteger(httpStatus)&&httpStatus>=400&&httpStatus<=599?httpStatus:null;
     }
   }
   function classifyChatFailure(status, detail='') {
