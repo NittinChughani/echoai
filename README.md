@@ -86,6 +86,24 @@ Vazel is ECHO's naming for its selectable modes, not a set of independently trai
   </tr>
 </table>
 
+<p align="center">
+  <b>Dark mode</b><br/>
+  <img src="assets/screenshots/dark-mode.png" alt="ECHO welcome screen in dark mode" width="100%" /><br/>
+  <sub>A darker workspace with jade accents.</sub>
+</p>
+
+<p align="center">
+  <b>Light mode</b><br/>
+  <img src="assets/screenshots/light-mode.png" alt="ECHO welcome screen in light mode" width="100%" /><br/>
+  <sub>A bright, clean workspace with the same tools.</sub>
+</p>
+
+<p align="center">
+  <b>Voice dictation</b><br/>
+  <img src="assets/screenshots/voice-dictation.png" alt="ECHO composer while Whisper is listening" width="720" /><br/>
+  <sub>Speak your message and edit the transcription before sending.</sub>
+</p>
+
 ### Work with files and research
 
 Attach up to four files (12 MB each), including PDFs, Office documents, spreadsheets, code and images. Lens helps you inspect a file; Focus lets you choose the relevant sections. Replay saves reusable workflows. File extraction happens in the browser, and selected excerpts or supported images may be sent to the AI provider.
