@@ -34,14 +34,18 @@ jobs:
       - run: npm install --no-save --no-package-lock --ignore-scripts @playwright/test@1.56.1
       - run: npx playwright install chromium --with-deps
       - name: Local browser smoke tests (mocked AI, real text ingestion)
-        env:
-          ECHO_CAPTURE_DOCS: '1'
         run: |
           python3 -m http.server 8765 --directory docs --bind 127.0.0.1 >/tmp/echo-motion-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           npx playwright test tests/motion-browser.spec.cjs --workers=1 --reporter=line
+          npx playwright test tests/feature-gallery.spec.cjs --workers=1 --reporter=line
+      - name: Frame complete feature captures without altering UI pixels
+        run: |
+          python3 -m venv /tmp/echo-gallery-venv
+          /tmp/echo-gallery-venv/bin/pip install --disable-pip-version-check pillow==11.3.0
+          /tmp/echo-gallery-venv/bin/python scripts/format-feature-gallery.py
 
       - name: Store feature-only browser captures
         uses: actions/upload-artifact@v4
@@ -58,10 +62,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Check whether initial gallery is needed
+      - name: Check whether refreshed gallery is needed
         id: gallery
         run: |
-          if test -f assets/screenshots/models.png && test -f assets/screenshots/file-intelligence.png && test -f assets/screenshots/canvas-chart.png && test -f assets/screenshots/deep-research.png && test '${{ github.event_name }}' != workflow_dispatch; then
+          if test -f assets/screenshots/models.png && test -f assets/screenshots/file-intelligence.png && test -f assets/screenshots/canvas-chart.png && test -f assets/screenshots/deep-research.png && test "$(cat assets/screenshots/.gallery-version 2>/dev/null || true)" = 2 && test '${{ github.event_name }}' != workflow_dispatch; then
             echo 'needed=false' >> "$GITHUB_OUTPUT"
           else
             echo 'needed=true' >> "$GITHUB_OUTPUT"
@@ -82,8 +86,10 @@ jobs:
             cp "/tmp/echo-feature-screenshots/$name.png" "assets/screenshots/$name.png"
             git add -- "assets/screenshots/$name.png"
           done
+          printf '2\n' > assets/screenshots/.gallery-version
+          git add -- assets/screenshots/.gallery-version
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'docs: publish cropped feature screenshots'
+          git commit -m 'docs: publish polished feature screenshots'
           git push origin HEAD:main

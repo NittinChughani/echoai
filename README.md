@@ -44,17 +44,33 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 | **Four AI modes** — Quick, Balanced, Advanced and Developer | **Markdown export** — take a conversation with you |
 | **Smart recovery** — automatic retry for temporary connection failures | **Optional model fallback** — clearly labeled responses and manual retry |
 
-### Feature screenshots
+### ECHO in action
 
-Actual component-level captures from the browser regression suite using synthetic demonstration content (no private chats or live account data). Only the feature being demonstrated is shown.
+Focused, high-resolution captures of real ECHO feature panels. Example conversations, documents, and research use synthetic demonstration data, not private accounts. Screenshots are framed without cutting or retouching interface content.
 
-| AI mode picker | File intelligence |
-| :---: | :---: |
-| <img src="assets/screenshots/models.png" alt="Four Vazel AI modes in the model picker" width="340" /> | <img src="assets/screenshots/file-intelligence.png" alt="Local file workspace with section controls and Lens" width="480" /> |
+**Four Vazel modes** — choose the right model for the next reply.
 
-| Canvas chart | Deep Research |
-| :---: | :---: |
-| <img src="assets/screenshots/canvas-chart.png" alt="Canvas chart preview using sample data" width="380" /> | <img src="assets/screenshots/deep-research.png" alt="Sample Deep Research result with clickable references" width="440" /> |
+<p align="center">
+  <img src="assets/screenshots/models.png" alt="Complete model picker showing Vazel 1 Flash, Vazel 1, Vazel 1 Pro and Vazel 1 Code" width="384" />
+</p>
+
+**File Intelligence** — inspect a document in Lens, select its sections with Focus, and choose a transformation.
+
+<p align="center">
+  <img src="assets/screenshots/file-intelligence.png" alt="Complete Lens and Focus workspace including file list, document preview, section selection and transformation controls" width="850" />
+</p>
+
+**Canvas** — edit sample data, preview the chart and export the visualization from the same panel.
+
+<p align="center">
+  <img src="assets/screenshots/canvas-chart.png" alt="Full Canvas editor, chart preview and sample data table" width="784" />
+</p>
+
+**Deep Research** — see progress, the complete example report, citations and export controls together.
+
+<p align="center">
+  <img src="assets/screenshots/deep-research.png" alt="Deep Research with completed progress stages, example report, linked references and export controls" width="850" />
+</p>
 
 ### ECHO Studio
 
