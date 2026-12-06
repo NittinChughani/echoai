@@ -391,3 +391,6 @@ button.brand.logo-interaction{display:flex;align-items:center;gap:9px;background
  html.sidebar-resizing .sidebar{transition:none!important}
 }
 @media(prefers-reduced-motion:reduce){.sidebar-resizer::before{transition:none}}
+
+/* Unreleased image creation is not an account unlock. */
+#menu-image[data-unavailable=true]::after{content:'Coming soon'}

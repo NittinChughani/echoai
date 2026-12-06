@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=sidebar-1">
+  <link rel="stylesheet" href="./styles.css?v=image-lock-1">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <script src="./config.js?v=firebase-1"></script>
   <script defer src="./motion.js?v=resonance-4"></script>
@@ -31,7 +31,7 @@
   <script defer src="./backup.js?v=4"></script>
   <script defer src="./workspace-visual.js?v=2"></script>
   <script defer src="./workspace-plus.js?v=13"></script>
-  <script defer src="./app.js?v=workspace-8"></script>
+  <script defer src="./app.js?v=image-lock-1"></script>
   <script defer src="./sidebar-resize.js?v=1"></script>
 </head>
 <body>
@@ -157,10 +157,10 @@
                   <button type="button" id="attach-button" class="studio-menu-item"><svg><use href="#i-plus"/></svg><span>Attach files</span></button>
                   <button type="button" id="menu-focus" class="studio-menu-item"><svg><use href="#i-search"/></svg><span>Lens &amp; Focus</span></button>
                   <button type="button" id="replay-button" class="studio-menu-item"><svg><use href="#i-refresh"/></svg><span>Replay workflows</span></button>
-                  <div class="creative-menu-heading">CREATIVE TOOLS</div><button type="button" id="menu-image" class="studio-menu-item"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></svg><span>Create image</span></button><button type="button" id="menu-video" class="studio-menu-item"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span>Create video</span></button>
+                  <div class="creative-menu-heading">CREATIVE TOOLS</div><button type="button" id="menu-image" class="studio-menu-item" disabled aria-disabled="true" data-access-locked="true" data-unavailable="true" title="Image generation is not available yet."><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></svg><span>Create image</span></button><button type="button" id="menu-video" class="studio-menu-item"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span>Create video</span></button>
                 </div></div>
                 <div class="model-select-wrap" id="model-picker" data-mode="balanced">
- <select id="model-select" hidden aria-hidden="true" tabindex="-1"><option value="balanced">Vazel 1</option><option value="quick">Vazel 1 Flash</option><option value="advanced">Vazel 1 Pro</option><option value="developer">Vazel 1 Code</option><option value="video">Create video</option><option value="image">Create image</option></select>
+ <select id="model-select" hidden aria-hidden="true" tabindex="-1"><option value="balanced">Vazel 1</option><option value="quick">Vazel 1 Flash</option><option value="advanced">Vazel 1 Pro</option><option value="developer">Vazel 1 Code</option><option value="video">Create video</option><option value="image" disabled>Create image</option></select>
  <button type="button" id="model-trigger" class="model-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-options" aria-label="Choose AI model: Vazel 1"><span class="model-trigger-art"><svg class="balanced-symbol" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><svg class="quick-symbol" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg><svg class="advanced-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M12 6c-3-5-8-1-7 3-3 2-2 6 1 7 0 4 5 5 6 2m0-12c3-5 8-1 7 3 3 2 2 6-1 7 0 4-5 5-6 2M5 9l3 1m11-1-3 1M6 16l3-2m9 2-3-2"/></svg><svg class="developer-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/></svg><svg class="video-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></span><span id="model-trigger-label">Vazel 1</span><svg class="model-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
  <div id="model-options" class="model-popover" role="listbox" aria-label="ECHO models" hidden>
  <div class="model-popover-head" role="presentation"><strong>CHOOSE YOUR MODEL</strong><small>Choose how Vazel assists you.</small></div>

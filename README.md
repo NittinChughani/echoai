@@ -44,6 +44,18 @@ It's a real web project built with HTML, CSS, and vanilla JavaScript, hosted on 
 | **Four AI modes** — Quick, Balanced, Advanced and Developer | **Markdown export** — take a conversation with you |
 | **Smart recovery** — automatic retry for temporary connection failures | **Optional model fallback** — clearly labeled responses and manual retry |
 
+### Feature screenshots
+
+Actual component-level captures from the browser regression suite using synthetic demonstration content (no private chats or live account data). Only the feature being demonstrated is shown.
+
+| AI mode picker | File intelligence |
+| :---: | :---: |
+| <img src="assets/screenshots/models.png" alt="Four Vazel AI modes in the model picker" width="340" /> | <img src="assets/screenshots/file-intelligence.png" alt="Local file workspace with section controls and Lens" width="480" /> |
+
+| Canvas chart | Deep Research |
+| :---: | :---: |
+| <img src="assets/screenshots/canvas-chart.png" alt="Canvas chart preview using sample data" width="380" /> | <img src="assets/screenshots/deep-research.png" alt="Sample Deep Research result with clickable references" width="440" /> |
+
 ### ECHO Studio
 
 Neutral-black Dark mode with selective jade accents, and the existing light jade-accented appearance, a persistent desktop sidebar collapse, compact quick actions, optional wide reading, and a consolidated file-tools menu. The service status panel reports gateway connectivity rather than promising model availability.
@@ -256,3 +268,5 @@ On desktop, hover near the right edge of the conversation sidebar and drag the h
 Image Studio and the Worker integration remain staged (`ECHO_IMAGE_ENABLED=0`). Both prompt and generated-output review must return an exact affirmative boolean verdict; malformed, extra-field or negative decisions block output. JPEG responses must also have valid boundary markers. The separate main-only image-readiness workflow performs one fixed benign image through the production Worker logic in a local synthetic-auth fixture, using the existing deployment credentials for provider inference if their scope permits. It logs stage status only and never saves or publishes the generated image. This checks live model/format compatibility, not comprehensive moderation accuracy. No public image activation, new permissions, or billing changes are included.
 
 The initial direct REST compatibility probe failed with HTTP 401 before reaching FLUX. It is replaced by a localhost-only Wrangler development fixture with a real remote Workers AI binding, using the existing credentials. It makes at most one fixed landscape request sequence and returns only diagnostic stage status. It does not deploy a Worker or change production activation flags. Remote development permissions may still be required; no token scope expansion is performed. A passing fixture does not certify moderation for arbitrary prompts.
+
+Image generation is visibly marked **Coming soon** and disabled for both guests and verified accounts while the backend capability is unavailable. The UI fails closed until a successful health response explicitly advertises image generation; direct selection and regeneration are also blocked. Signing in does not unlock an unreleased feature. README screenshots use actual cropped UI components with synthetic data and are published by a main-only job after both regression checks pass. No full-page captures are included.

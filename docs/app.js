@@ -59,7 +59,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   let autoFallback = true;
   const RECOVERY_DELAYS = [0,2500,8000,12000];
   const TOTAL_RESPONSE_MS = 150000;
-  let healthVersion=0;
+  let healthVersion=0,imageAvailable=false;
+  const IMAGE_UNAVAILABLE='Image generation is not available yet.';
+  const imageAccess=()=>imageAvailable&&window.EchoAuth?.signedIn()===true;
   const MODE_LABEL = { quick:'Vazel 1 Flash', balanced:'Vazel 1', advanced:'Vazel 1 Pro', developer:'Vazel 1 Code', video:'Create video', image:'Create image' };
   let reasoningEffort='medium';
 
@@ -300,6 +302,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
       const {highlighted,...copy}=m;return {...copy};
     });
     if(edited!==undefined){
+      if(message.imageMode&&!imageAccess())return showToast(IMAGE_UNAVAILABLE);
       if(message.role!=='user'||message.fileNames?.length)return showToast('For a file-based edit, reattach the files in a new chat.');
       messages[messages.length-1]={role:'user',content:edited,status:'done',...(message.videoMode?{videoMode:true}:{}),...(message.imageMode?{imageMode:true,imageSettings:message.imageSettings}:{})};
     }
@@ -492,13 +495,18 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.input.style.height = 'auto';
     els.input.style.height = Math.min(els.input.scrollHeight, 170) + 'px';
   }
-  function setAccessLock(el,locked,reason='Sign in with Google to unlock'){if(!el)return;el.dataset.accessLocked=String(locked);if(locked){el.disabled=true;el.setAttribute('aria-disabled','true');el.title=reason;}else{if(el.getAttribute('aria-disabled')==='true')el.removeAttribute('aria-disabled');if(el.title==='Sign in with Google to unlock'||el.title==='Sign in and verify your account to use cloud voice')el.removeAttribute('title');}}
+  function setAccessLock(el,locked,reason='Sign in with Google to unlock'){if(!el)return;el.dataset.accessLocked=String(locked);if(locked){el.disabled=true;el.setAttribute('aria-disabled','true');el.title=reason;}else{if(el.getAttribute('aria-disabled')==='true')el.removeAttribute('aria-disabled');if(el.title==='Sign in with Google to unlock'||el.title==='Sign in and verify your account to use cloud voice'||el.title===IMAGE_UNAVAILABLE)el.removeAttribute('title');}}
   function updateGuestControls(){const guest=!!window.EchoAuth?.guest(),voiceLocked=!window.EchoAuth?.signedIn();for(const option of $('model-options').querySelectorAll('[data-model]')){option.disabled=guest&&option.dataset.model!=='quick';setAccessLock(option,option.disabled);}
-    for(const id of ['attach-button','menu-focus','menu-image','menu-video']){const el=$(id);el.disabled=generating||((id==='attach-button'||id==='menu-focus')&&workspace.isBusy())||guest;setAccessLock(el,guest);}
+    for(const id of ['attach-button','menu-focus','menu-video']){const el=$(id);el.disabled=generating||((id==='attach-button'||id==='menu-focus')&&workspace.isBusy())||guest;setAccessLock(el,guest);}
+    const image=$('menu-image'),imageLocked=!imageAccess();
+    image.disabled=generating||imageLocked;
+    image.dataset.unavailable=String(!imageAvailable);
+    setAccessLock(image,imageLocked,!imageAvailable?IMAGE_UNAVAILABLE:'Sign in with Google to unlock');
+    const imageOption=els.model.querySelector('option[value="image"]');if(imageOption)imageOption.disabled=imageLocked;
     const mic=$('voice-input');mic.disabled=generating||voiceLocked;setAccessLock(mic,voiceLocked,'Sign in and verify your account to use cloud voice');if(!voiceLocked)mic.title='Dictate using cloud transcription';
   }
   function updateSend() {
-    els.send.disabled = generating || workspace.isBusy() || (!els.input.value.trim()&&(['video','image'].includes(model)||!workspace.hasFiles()));
+    els.send.disabled = generating || (model==='image'&&!imageAccess()) || workspace.isBusy() || (!els.input.value.trim()&&(['video','image'].includes(model)||!workspace.hasFiles()));
     els.send.hidden = generating;
     els.stop.hidden = !generating;
     els.model.disabled = generating;
@@ -907,7 +915,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   async function requestImage(chat){
     if(generating)return;
     const user=chat.messages.at(-1);if(user?.role!=='user')return;
-    if(window.EchoAuth?.guest()){window.EchoAuth.open();return;}
+    if(!imageAvailable){showToast(IMAGE_UNAVAILABLE);return;}
+    if(!imageAccess()){window.EchoAuth?.open();return;}
     generating=true;controller=new AbortController();const my=controller;
     const settings=user.imageSettings||{style:'natural',ratio:'original'};
     const target={role:'assistant',imageId:uid(),imageRatio:settings.ratio,actualMode:'image',requestedMode:'image',status:'loading',content:'',progress:'Creating image…'};
@@ -985,6 +994,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   function send() {
     if (generating || workspace.isBusy()) return;
+    if(model==='image'&&!imageAccess()){showToast(IMAGE_UNAVAILABLE);return;}
     if(recognition){recognition.stop();return;}
     if(window.EchoAuth?.guest()&&(model!=='quick'||workspace.hasFiles())){window.EchoAuth.open();return;}
     if(['video','image'].includes(model)&&workspace.hasFiles()){showToast('Creative tools currently use text briefs. Clear attachments or switch to chat.');return;}
@@ -1009,6 +1019,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const chat = activeChat();
     if (!chat) return;
     const lastUser=chat.messages.at(-1)?.role==='assistant'?chat.messages.at(-2):chat.messages.at(-1);
+    if(lastUser?.imageMode&&!imageAccess()){showToast(IMAGE_UNAVAILABLE);return;}
     if(lastUser?.fileNames?.length&&!lastUser.filePacket){showToast('Reattach the original files and send the question again. File data is not saved after refresh.');return;}
     if (chat.messages.at(-1)?.role === 'assistant'){const old=chat.messages.pop();if(old.status==='done'&&!old.videoId&&!old.imageId&&!lastUser?.videoMode&&!lastUser?.imageMode)chat.pendingVersions=(old.versions?.length?old.versions:[{content:old.content,actualMode:old.actualMode,requestedMode:old.requestedMode}]).slice(-4);}
     if (chat.messages.at(-1)?.role !== 'user') return;
@@ -1028,6 +1039,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   async function checkHealth(){
     if(generating)return;
+    imageAvailable=false;updateSend();
     if(!useCloudflare){setPresence('ready','Free AI · limited','Anonymous hosted AI; provider limits apply.');return;}
     if(!isValidApi){setPresence('limited','AI setup needed','The owner needs to configure the Worker URL.');return;}
     if(navigator.onLine===false){setPresence('offline','Offline','Reconnect to use ECHO.');return;}
@@ -1042,6 +1054,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         window.EchoAuth?.updateRequired(status.visitorsNeedLogin,status.accountSetupReady);window.EchoPlus?.backupReady(status.encryptedBackup===true);
         if(status.ready)workspace.setVision(status.vision===true);
         if(version!==healthVersion||generating)return;
+        imageAvailable=status.ready===true&&status.imageGeneration===true;updateSend();
         if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');
         else setPresence('limited','AI setup needed','The AI binding is not ready.');
         return;
@@ -1068,7 +1081,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   function bind() {
     $('new-chat').addEventListener('click',()=>startNewChat());
     for(const id of ['home-nav','brand-logo'])$(id).addEventListener('click',()=>{startNewChat();});
-    for(const type of ['image','video'])$('menu-'+type).addEventListener('click',()=>{if(generating)return;els.model.value=type;els.model.dispatchEvent(new Event('change',{bubbles:true}));});
+    for(const type of ['image','video'])$('menu-'+type).addEventListener('click',()=>{if(generating||(type==='image'&&!imageAccess()))return;els.model.value=type;els.model.dispatchEvent(new Event('change',{bubbles:true}));});
     $('clear-creative').addEventListener('click',()=>{els.model.value=lastChatModel;els.model.dispatchEvent(new Event('change',{bubbles:true}));els.input.focus();});
     $('voice-input').addEventListener('click',dictate);
     $('voice-cancel').addEventListener('click',()=>recognition?.abort());
@@ -1084,11 +1097,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.input.addEventListener('keydown',e=>{
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {e.preventDefault();send();}
     });
-    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){if(window.EchoAuth?.guest()&&els.model.value!=='quick'){els.model.value=model;window.EchoAuth.open();return;}model=els.model.value;if(!['image','video'].includes(model))lastChatModel=model;syncModelPicker();window.EchoPlus?.modelChanged(model);updateSend();persist();}});
+    els.model.addEventListener('change',()=>{if(Object.hasOwn(MODE_LABEL,els.model.value)){if(els.model.value==='image'&&!imageAccess()){els.model.value=model;showToast(IMAGE_UNAVAILABLE);return;}if(window.EchoAuth?.guest()&&els.model.value!=='quick'){els.model.value=model;window.EchoAuth.open();return;}model=els.model.value;if(!['image','video'].includes(model))lastChatModel=model;syncModelPicker();window.EchoPlus?.modelChanged(model);updateSend();persist();}});
     $('reasoning-effort').addEventListener('change',()=>{const value=$('reasoning-effort').value;if(['low','medium','high'].includes(value)){reasoningEffort=value;persist();}});
     bindModelPicker();
     window.addEventListener('online',()=>{if(!generating)void checkHealth();});
-    window.addEventListener('offline',()=>setPresence('offline','Offline','Your browser is offline.'));
+    window.addEventListener('offline',()=>{imageAvailable=false;updateSend();setPresence('offline','Offline','Your browser is offline.');});
     els.theme.addEventListener('click',toggleTheme);
     $('model-info').addEventListener('click',()=>{ openPreferences(true); });
     $('open-settings').addEventListener('click',()=>openPreferences(false));
