@@ -57,22 +57,6 @@ Basic chat is available to guests within a limited trial. Sign in with Google to
 
 Vazel is ECHO's naming for its selectable modes, not a set of independently trained AI models.
 
-### Work with files and research
-
-Attach up to four files (12 MB each), including PDFs, Office documents, spreadsheets, code and images. Lens helps you inspect a file; Focus lets you choose the relevant sections. Replay saves reusable workflows. File extraction happens in the browser, and selected excerpts or supported images may be sent to the AI provider.
-
-Deep Research gathers a small set of references from Wikipedia and Crossref, with optional news headline metadata from GDELT. It produces a structured report with source links. It is not a comprehensive web search or full scholarly article review.
-
-### Your workspace
-
-Canvas lets you edit text and code, preview static HTML, create charts, mind maps and UML diagrams, and export your work. Memory notes are manually entered and optional; temporary chats do not use them. ECHO Studio also includes projects, reusable prompts, archive and trash, and privacy controls.
-
-Video creation produces locally rendered motion graphics, rather than realistic footage or audio. Image generation is marked **Coming soon** and remains disabled.
-
-### Privacy
-
-Conversations and preferences are stored in your browser, separately for each signed-in account. This is local workspace separation, not encryption of browser storage. AI requests are processed externally; avoid submitting confidential information. Verified accounts can manually create encrypted cloud snapshots with a separate passphrase and a 30-day expiry. There is no automatic cloud sync. Shared conversation links contain readable text.
-
 ## Inside ECHO
 
 <table>
@@ -101,6 +85,22 @@ Conversations and preferences are stored in your browser, separately for each si
     </td>
   </tr>
 </table>
+
+### Work with files and research
+
+Attach up to four files (12 MB each), including PDFs, Office documents, spreadsheets, code and images. Lens helps you inspect a file; Focus lets you choose the relevant sections. Replay saves reusable workflows. File extraction happens in the browser, and selected excerpts or supported images may be sent to the AI provider.
+
+Deep Research gathers a small set of references from Wikipedia and Crossref, with optional news headline metadata from GDELT. It produces a structured report with source links. It is not a comprehensive web search or full scholarly article review.
+
+### Your workspace
+
+Canvas lets you edit text and code, preview static HTML, create charts, mind maps and UML diagrams, and export your work. Memory notes are manually entered and optional; temporary chats do not use them. ECHO Studio also includes projects, reusable prompts, archive and trash, and privacy controls.
+
+Video creation produces locally rendered motion graphics, rather than realistic footage or audio. Image generation is marked **Coming soon** and remains disabled.
+
+### Privacy
+
+Conversations and preferences are stored in your browser, separately for each signed-in account. This is local workspace separation, not encryption of browser storage. AI requests are processed externally; avoid submitting confidential information. Verified accounts can manually create encrypted cloud snapshots with a separate passphrase and a 30-day expiry. There is no automatic cloud sync. Shared conversation links contain readable text.
 
 ## Run locally
 
