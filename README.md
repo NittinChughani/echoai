@@ -20,6 +20,8 @@
   &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
+  <a href="#inside-echo">Inside ECHO</a>
+  &nbsp;·&nbsp;
   <a href="#run-locally">Run locally</a>
   &nbsp;·&nbsp;
   <a href="#creator">Creator</a>
@@ -70,6 +72,35 @@ Video creation produces locally rendered motion graphics, rather than realistic 
 ### Privacy
 
 Conversations and preferences are stored in your browser, separately for each signed-in account. This is local workspace separation, not encryption of browser storage. AI requests are processed externally; avoid submitting confidential information. Verified accounts can manually create encrypted cloud snapshots with a separate passphrase and a 30-day expiry. There is no automatic cloud sync. Shared conversation links contain readable text.
+
+## Inside ECHO
+
+<table>
+  <tr>
+    <td width="68%" align="center" valign="middle">
+      <b>Memory &amp; Study</b><br/>
+      <img src="assets/screenshots/memory-study.png" alt="ECHO Studio memory settings and notes" width="460" /><br/>
+      <sub>Keep useful notes for future conversations.</sub>
+    </td>
+    <td width="32%" align="center" valign="middle">
+      <b>Model picker</b><br/>
+      <img src="assets/screenshots/model-picker.png" alt="Four selectable Vazel AI modes" width="240" /><br/>
+      <sub>Choose the right mode for your task.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <b>Canvas</b><br/>
+      <img src="assets/screenshots/canvas-line-chart.png" alt="Canvas editor with document, diagram and chart options" width="460" /><br/>
+      <sub>Edit documents, code, charts and diagrams.</sub>
+    </td>
+    <td align="center" valign="middle">
+      <b>File &amp; creative tools</b><br/>
+      <img src="assets/screenshots/creative-tools.png" alt="Composer menu with file attachments, Lens and Focus, Replay and creative tools" width="164" /><br/>
+      <sub>Open tools directly from the chat.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Run locally
 
