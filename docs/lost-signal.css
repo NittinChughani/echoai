@@ -1,0 +1,22 @@
+/* Lost Signal: restrained graphite and jade, shared by standalone and in-app errors. */
+.lost-signal{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px 20px;border:1px solid var(--stroke,#2b2b2b);border-radius:16px;background:var(--panel,#171717);color:var(--text,#f4f4f4);overflow:hidden;max-width:100%;box-sizing:border-box;line-height:1.5}
+.lost-signal-wave{height:86px;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--accent,#8ed6bb)}
+.lost-signal-wave i{display:block;width:5px;height:var(--signal-height);border-radius:9px;background:currentColor;animation:lost-signal-fade 2.2s ease-in-out infinite;animation-delay:calc(var(--signal-order)*80ms);opacity:.82}
+.lost-signal-wave i:nth-child(5){opacity:.2;animation:none}
+@keyframes lost-signal-fade{0%,100%{transform:scaleY(1);opacity:.82}45%{transform:scaleY(.64);opacity:.33}}
+.lost-signal .lost-signal-code{font-size:11px;letter-spacing:1.6px;font-weight:700;color:var(--accent,#8ed6bb);margin:0;overflow-wrap:anywhere}
+.lost-signal .lost-signal-title{font-size:clamp(20px,3vw,27px);line-height:1.25;font-weight:700;letter-spacing:-.7px;margin:0;color:var(--text,#f4f4f4)}
+.lost-signal .lost-signal-detail{font-size:13px;color:var(--muted,#adadad);max-width:46ch;line-height:1.65;margin:0;overflow-wrap:anywhere}
+.lost-signal-page{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;background:#0d0d0d;color:#f4f4f4;font-family:'DM Sans',system-ui,sans-serif;padding:clamp(18px,4vw,40px);box-sizing:border-box}
+.lost-signal-brand{color:#8ed6bb;text-decoration:none;font-weight:800;font-size:25px;letter-spacing:-1.5px;justify-self:start}
+.lost-signal-main{width:min(100%,560px);align-self:center;justify-self:center;display:grid;gap:22px;justify-items:center}
+.lost-signal-main .lost-signal{border:0;background:transparent;padding:20px 0}
+.lost-signal-main .lost-signal-wave{height:100px;gap:10px}
+.lost-signal-main .lost-signal-wave i{width:7px}
+.lost-signal-main .lost-signal-title{font-size:clamp(30px,5vw,44px)}
+.lost-signal-home{display:inline-block;padding:12px 22px;border-radius:10px;background:#8ed6bb;color:#0d0d0d;text-decoration:none;font-size:14px;font-weight:700}
+.lost-signal-home:focus-visible,.lost-signal-brand:focus-visible{outline:2px solid #8ed6bb;outline-offset:4px}
+.lost-signal-footer{color:#939393;font-size:12px;text-align:center;padding-top:16px}
+.message-error.lost-signal-container{background:none;border:0;padding:0}
+.lost-signal-container .lost-signal-title{margin:0}
+@media(prefers-reduced-motion:reduce){.lost-signal-wave i{animation:none;transform:none}}

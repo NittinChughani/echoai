@@ -5,12 +5,12 @@
  const RETRY_HTTP=new Set([408,425,500,502,503,504,520,521,522,523,524]);
  class Failure extends Error{constructor(message,kind='service',retryable=false){super(message);this.kind=kind;this.retryable=retryable;}}
  function http(status,detail,retryAfter){
-   const message=String(detail||'').trim();
+   const message=String(detail||'').trim();const failure=(...args)=>Object.assign(new Failure(...args),{httpStatus:Number.isInteger(status)&&status>=400&&status<=599?status:null});
    if(status===429||retryAfter||/quota|neurons|daily free|daily.*allowance|rate.limit|capacity|too many requests|billing|paid plan|provider plan|not configured/i.test(message))
-     return new Failure(message||'The shared AI service is busy or its usage limit has been reached. Please retry later.','limit');
-   if(status===401||status===403)return new Failure('ECHO cannot access the AI service. Please report this issue.','access');
-   if(status===502&&/composition schema|invalid composition|json mode/i.test(message))return new Failure(message,'format',true);
-   return new Failure(message||'The AI service could not complete the video design.','service',RETRY_HTTP.has(status));
+     return failure(message||'The shared AI service is busy or its usage limit has been reached. Please retry later.','limit');
+   if(status===401||status===403)return failure('ECHO cannot access the AI service. Please report this issue.','access');
+   if(status===502&&/composition schema|invalid composition|json mode/i.test(message))return failure(message,'format',true);
+   return failure(message||'The AI service could not complete the video design.','service',RETRY_HTTP.has(status));
  }
  function delay(ms,signal){return new Promise((resolve,reject)=>{
    if(signal.aborted)return reject(new Failure('Video creation cancelled.','cancel'));

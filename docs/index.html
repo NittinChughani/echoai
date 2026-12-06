@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=image-lock-1">
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
+  <link rel="stylesheet" href="./lost-signal.css?v=1">
+  <script defer src="./lost-signal.js?v=1"></script>
   <script src="./config.js?v=firebase-1"></script>
   <script defer src="./motion.js?v=resonance-4"></script>
   <script defer src="./file-engine.js?v=2"></script>
@@ -21,17 +23,17 @@
   <link rel="stylesheet" href="./chat-video.css?v=2">
   <script defer src="./video-engine.js?v=5"></script>
   <script defer src="./video-encoder.js?v=2"></script>
-  <script defer src="./video-recovery.js?v=3"></script>
+  <script defer src="./video-recovery.js?v=4"></script>
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=3"></script>
   <script defer src="./storage-scope.js?v=1"></script>
   <script defer src="./auth.js?v=10"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./workspace-plus.css?v=8">
-  <script defer src="./backup.js?v=4"></script>
+  <script defer src="./backup.js?v=5"></script>
   <script defer src="./workspace-visual.js?v=2"></script>
-  <script defer src="./workspace-plus.js?v=13"></script>
-  <script defer src="./app.js?v=image-lock-1"></script>
+  <script defer src="./workspace-plus.js?v=14"></script>
+  <script defer src="./app.js?v=lost-signal-2"></script>
   <script defer src="./sidebar-resize.js?v=1"></script>
 </head>
 <body>
@@ -225,7 +227,7 @@
   <dialog id="delete-dialog" class="file-dialog studio-dialog" aria-labelledby="delete-title"><div class="file-dialog-head"><div><span class="file-kicker">CONVERSATION</span><h2 id="delete-title">Delete conversation?</h2><p id="delete-note"></p></div></div><form method="dialog" class="source-footer"><button class="secondary-btn" value="cancel">Cancel</button><button class="danger-btn" id="confirm-delete" value="delete">Delete</button></form></dialog>
   <dialog id="highlights-dialog" class="file-dialog studio-dialog" aria-labelledby="highlights-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO HIGHLIGHTS</span><h2 id="highlights-title">Saved responses</h2><p>Bookmarks are stored in this browser.</p></div><form method="dialog"><button class="file-close" aria-label="Close highlights">×</button></form></div><div id="highlights-list" class="studio-list"></div></dialog>
   <dialog id="palette-dialog" class="file-dialog studio-dialog palette-dialog" aria-labelledby="palette-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="palette-title">Command palette</h2></div><form method="dialog"><button class="file-close" aria-label="Close command palette">×</button></form></div><input id="palette-search" type="search" placeholder="Find a chat or command…" aria-label="Search commands" autocomplete="off"><div id="palette-results" class="studio-list"></div></dialog>
-  <dialog id="status-dialog" class="file-dialog studio-dialog" aria-labelledby="status-title"><div class="file-dialog-head"><div><span class="file-kicker">SERVICE STATUS</span><h2 id="status-title">Connection</h2><p id="status-description"></p></div><form method="dialog"><button class="file-close" aria-label="Close service status">×</button></form></div><div class="status-information"><strong id="status-current"></strong><p>A reachable gateway does not guarantee model availability. ECHO uses a shared free AI allowance; temporary failures and provider limits are possible.</p><p>Recovery retries are bounded, your question stays in the conversation, and partial answers are preserved.</p></div><button type="button" class="secondary-btn" id="refresh-status">Check connection</button></dialog>
+  <dialog id="status-dialog" class="file-dialog studio-dialog" aria-labelledby="status-title"><div class="file-dialog-head"><div><span class="file-kicker">SERVICE STATUS</span><h2 id="status-title">Connection</h2><p id="status-description"></p></div><form method="dialog"><button class="file-close" aria-label="Close service status">×</button></form></div><div class="status-information"><strong id="status-current"></strong><p>A reachable gateway does not guarantee model availability. ECHO uses a shared free AI allowance; temporary failures and provider limits are possible.</p><p>Recovery retries are bounded, your question stays in the conversation, and partial answers are preserved.</p></div><div id="status-error" hidden></div><button type="button" class="secondary-btn" id="refresh-status">Check connection</button></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <dialog id="plus-dialog" class="file-dialog studio-dialog plus-dialog" aria-labelledby="plus-title"><div class="file-dialog-head"><div><span class="file-kicker">ECHO STUDIO</span><h2 id="plus-title">Workspace</h2><p>Local-first workspace · free access</p></div><form method="dialog"><button class="file-close" aria-label="Close ECHO Studio">×</button></form></div><nav id="plus-tabs" class="plus-tabs" aria-label="Studio tools"></nav><div id="plus-body"></div></dialog>
   <dialog id="plus-image-preview" class="file-dialog studio-dialog" aria-label="Full image preview"><form method="dialog"><button class="file-close" aria-label="Close image preview">×</button></form><img id="plus-image-full" alt="Generated image preview"></dialog>

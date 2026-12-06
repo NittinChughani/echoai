@@ -501,3 +501,29 @@ test('desktop sidebar drag, width persistence, keyboard limits and mobile drawer
  await handle.dblclick();await expect(sidebar).toHaveCSS('width','284px');
  expect(await page.evaluate(()=>localStorage.getItem('echo-sidebar-width-v1'))).toBeNull();expect(errors).toEqual([]);
 });
+
+test('Lost Signal preserves actual HTTP codes, and chat remains available',async({page})=>{
+ let status=401;const errors=await setup(page,(route,headers)=>route.fulfill({status,json:{error:'Synthetic HTTP failure'},headers}));
+ for(const code of [401,403,404,429,418]){
+  status=code;
+  await page.locator('#message-input').fill('Sample request '+code);
+  await page.locator('#send-button').click();
+  const panel=page.locator('.message-error .lost-signal').last();
+  await expect(panel).toHaveAttribute('data-error-code',String(code));
+  await expect(panel.locator('.lost-signal-code')).toContainText(String(code));
+  await expect(page.locator('.message.user').last()).toContainText('Sample request '+code);
+ }
+ expect(errors).toEqual([]);
+});
+test('Lost Signal standalone page uses fixed 404 and validated generic code',async({page})=>{
+ await page.route('**/echoai/**',route=>{const url=new URL(route.request().url());if(url.hostname==='127.0.0.1')return route.fulfill({path:require('path').join(__dirname,'../docs',url.pathname.slice('/echoai/'.length)),contentType:url.pathname.endsWith('.js')?'application/javascript':'text/css'});return route.abort();});
+ await page.goto(base+'404.html?code=401');
+ await expect(page.locator('.lost-signal-code')).toContainText('404 — PAGE NOT FOUND');
+ await expect(page.getByRole('link',{name:'Back to ECHO'})).toHaveAttribute('href','/echoai/');
+ await page.goto(base+'error.html?code=503');
+ await expect(page.locator('.lost-signal-code')).toContainText('503 — SERVICE UNAVAILABLE');
+ await page.goto(base+'error.html?code=200');
+ await expect(page.locator('.lost-signal-code')).toContainText('ERROR — SIGNAL LOST');
+ await page.goto(base+'error.html?code=%3Cscript%3E');
+ await expect(page.locator('.lost-signal-code')).toContainText('ERROR — SIGNAL LOST');
+});
