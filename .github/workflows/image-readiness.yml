@@ -1,19 +1,16 @@
 name: ECHO image provider readiness
 on:
+  pull_request:
+    paths: ['cloudflare/worker.js', 'tests/auth-worker.test.cjs', 'docs/app.js', '.github/workflows/image-readiness.yml']
   push:
     branches: [main]
-    paths: ['scripts/image-provider-probe.cjs', 'scripts/image-binding-probe.mjs', 'scripts/image-probe.toml', '.github/workflows/image-readiness.yml']
+    paths: ['cloudflare/worker.js', 'tests/auth-worker.test.cjs', 'docs/app.js', '.github/workflows/image-readiness.yml']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: echo-image-provider-probe
-  cancel-in-progress: false
 jobs:
-  probe:
-    if: github.repository == 'NittinChughani/echoai' && github.ref == 'refs/heads/main'
+  regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,26 +18,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate fail-closed image handling
+      - name: Validate fixed provider and fail-closed image pipeline (mocked)
         run: node --test tests/auth-worker.test.cjs
-      - name: Install existing reviewed Wrangler version
-        run: npm install --no-save --no-package-lock wrangler@4.171.0
-      - name: Fixed benign remote AI binding compatibility probe
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          set -eu
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npx --no-install wrangler dev --config scripts/image-probe.toml --ip 127.0.0.1 --port 8799 >/tmp/echo-image-probe.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          if ! node scripts/image-provider-probe.cjs; then
-            echo 'Binding probe failed; check remote-development authorization and provider stage.'
-            # Only print known diagnostic categories, not raw logs or remote session URLs.
-            if grep -qiE 'unauthorized|authentication|permission|401|403' /tmp/echo-image-probe.log; then echo 'Wrangler reported an authentication or permission error.'; fi
-            if grep -qiE 'Failed to start the remote proxy session' /tmp/echo-image-probe.log; then echo 'Wrangler could not start remote binding proxy.'; fi
-            exit 1
-          fi

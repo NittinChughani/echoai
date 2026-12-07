@@ -114,7 +114,7 @@ Deep Research gathers a small set of references from Wikipedia and Crossref, wit
 
 Canvas lets you edit text and code, preview static HTML, create charts, mind maps and UML diagrams, and export your work. Memory notes are manually entered and optional; temporary chats do not use them. ECHO Studio also includes projects, reusable prompts, archive and trash, and privacy controls.
 
-Video creation produces locally rendered motion graphics, rather than realistic footage or audio. Image generation is marked **Coming soon** and remains disabled.
+Video creation produces locally rendered motion graphics, rather than realistic footage or audio. Image generation is marked **Coming soon**. The staged integration uses one hosted open-weight model, Z-Image Turbo, through Pollinations; it is not enabled until a free-credit-only provider key, live compatibility and safety checks are verified. Cloudflare still handles chat, voice and independent image safety checks.
 
 ### Privacy
 
