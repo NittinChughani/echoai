@@ -412,7 +412,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if(message.imageId && message.status==='done'){
       content.textContent=message.content;
       const src=imageMedia.get(message.imageId);
-      if(src){const img=document.createElement('img');img.className='generated-image';img.src=src;img.alt='Generated image';const link=document.createElement('a');link.className='secondary-btn';link.href=src;link.download='echo-image.jpg';link.textContent='Download image';content.append(img,link,makeButton('Full preview',()=>window.EchoPlus?.imagePreview(src),'secondary-btn'),makeButton('Download selected crop',()=>window.EchoPlus?.cropImage(src,message.imageRatio||'original'),'secondary-btn'));}else{content.append(document.createTextNode(' Image is no longer available in this page session.'));}
+      if(src){const img=document.createElement('img');img.className='generated-image';img.src=src;img.alt='Generated image';const link=document.createElement('a');link.className='secondary-btn';link.href=src;link.download=message.imageMime==='image/png'?'echo-image.png':'echo-image.jpg';link.textContent='Download image';content.append(img,link,makeButton('Full preview',()=>window.EchoPlus?.imagePreview(src),'secondary-btn'),makeButton('Download selected crop',()=>window.EchoPlus?.cropImage(src,message.imageRatio||'original'),'secondary-btn'));}else{content.append(document.createTextNode(' Image is no longer available in this page session.'));}
     }else if(message.videoId){
       if(message.status==='error'&&message.errorKind!=='cancel'){content.append(window.EchoErrors.panel(message.httpStatus,message.content,message.errorKind));}else if(message.content)content.append(document.createTextNode(message.content));
       content.append(video.card(message,()=>{const chat=activeChat();if(!chat||generating)return;void requestVideo(chat,message.videoPlan,message);},()=>{const chat=activeChat();if(!chat||generating||!message.videoPlan)return;window.EchoPlus?.videoEditor(message.videoPlan,plan=>{if(activeChat()===chat&&!generating)void requestVideo(chat,plan,message);});}));
@@ -925,11 +925,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     try{
       const response=await fetch(apiUrl('/api/image'),{method:'POST',headers:await (window.EchoAuth?.headers()||{'content-type':'application/json'}),cache:'no-store',body:JSON.stringify({prompt:user.content,style:settings.style}),signal:my.signal});
       if(!response.ok){const error=await response.json().catch(()=>({}));if(error.code==='sign_in_required')window.EchoAuth?.open(error.error);throw window.EchoErrors.error(response.status,error.error||'Image generation is not available.');}
-      if(!/^image\/jpeg(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('Image generation requires the updated Worker.');
+      if(!/^image\/(?:jpeg|png)(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('Image generation requires the updated Worker.');
       const blob=await response.blob();if(blob.size>8*1024*1024||!blob.size)throw Error('Invalid image output.');
       if(controller!==my)return;
       while(imageMedia.size>=8){const key=imageMedia.keys().next().value;URL.revokeObjectURL(imageMedia.get(key));imageMedia.delete(key);}
-      imageMedia.set(target.imageId,URL.createObjectURL(blob));target.status='done';target.content='Your image is ready.';
+      imageMedia.set(target.imageId,URL.createObjectURL(blob));target.imageMime=blob.type;target.status='done';target.content='Your image is ready.';
     }catch(e){if(controller===my){target.status='error';target.httpStatus=my.signal.aborted?null:e?.httpStatus;target.errorKind=my.signal.aborted?'cancel':'service';target.content=my.signal.aborted?'Image creation stopped.':String(e.message||'Image creation failed.');}}
     finally{if(controller===my){controller=null;generating=false;persist();renderAll();}}
   }

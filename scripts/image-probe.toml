@@ -1,9 +1,0 @@
-# Local-only AI binding fixture. Never run wrangler deploy with this config.
-name = "echo-ai"
-main = "image-binding-probe.mjs"
-compatibility_date = "2026-12-03"
-workers_dev = false
-preview_urls = false
-[ai]
-binding = "AI"
-remote = true
