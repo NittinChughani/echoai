@@ -1,4 +1,4 @@
-name: ECHO Worker binding bootstrap
+name: Worker deployment
 on:
   push:
     branches: ['main']
@@ -55,7 +55,7 @@ jobs:
           done
           echo 'Expected Worker activation flags and readiness were not observed.'
           exit 1
-      - name: Verify unauthenticated account preflight is rejected
+      - name: Test account access controls
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-account.json -w '%{http_code}' \
             -X POST -H 'Origin: https://nittinchughani.github.io' -H 'Content-Type: application/json' \
@@ -74,12 +74,12 @@ jobs:
           if(res.status!==403||data.code!=='sign_in_required')throw Error('Firebase lookup did not reject the invalid token as expected. Review safe diagnostic code.');
           NODE
 
-      - name: Verify live unauthenticated cloud backup is rejected
+      - name: Test backup access controls
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-backup-auth.json -w '%{http_code}' -X POST -H 'Origin: https://nittinchughani.github.io' -H 'Content-Type: application/json' --data '{"action":"get"}' 'https://echo-ai.kingnkc18.workers.dev/api/backup')
           test "$status" = "403"
           node -e "const h=require('/tmp/echo-backup-auth.json'); if(h.code!=='sign_in_required')throw Error('Cloud backup did not reject unauthenticated access')"
-      - name: Verify live guest cannot access restricted modes
+      - name: Test guest access controls
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-guest.json -w '%{http_code}' \
             -X POST -H 'Origin: https://nittinchughani.github.io' -H 'Content-Type: application/json' \
