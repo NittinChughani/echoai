@@ -1,4 +1,4 @@
-name: ECHO Motion and functionality checks
+name: Motion and browser tests
 on:
   pull_request:
   push:
@@ -33,7 +33,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock --ignore-scripts @playwright/test@1.56.1
       - run: npx playwright install chromium --with-deps
-      - name: Local browser smoke tests (mocked AI, real text ingestion)
+      - name: Browser and file tests
         run: |
           python3 -m http.server 8765 --directory docs --bind 127.0.0.1 >/tmp/echo-motion-server.log 2>&1 &
           server=$!
@@ -41,13 +41,13 @@ jobs:
           for i in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           npx playwright test tests/motion-browser.spec.cjs --workers=1 --reporter=line
           npx playwright test tests/feature-gallery.spec.cjs --workers=1 --reporter=line
-      - name: Frame complete feature captures without altering UI pixels
+      - name: Prepare browser screenshots
         run: |
           python3 -m venv /tmp/echo-gallery-venv
           /tmp/echo-gallery-venv/bin/pip install --disable-pip-version-check pillow==11.3.0
           /tmp/echo-gallery-venv/bin/python scripts/format-feature-gallery.py
 
-      - name: Store feature-only browser captures
+      - name: Save browser screenshots
         uses: actions/upload-artifact@v4
         with:
           name: echo-feature-screenshots

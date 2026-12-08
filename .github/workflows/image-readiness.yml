@@ -1,4 +1,4 @@
-name: ECHO image provider readiness
+name: Image tests
 on:
   pull_request:
     paths: ['cloudflare/worker.js', 'tests/auth-worker.test.cjs', 'docs/app.js', '.github/workflows/image-readiness.yml']
@@ -18,5 +18,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate fixed provider and fail-closed image pipeline (mocked)
+      - name: Test image provider handling
         run: node --test tests/auth-worker.test.cjs
