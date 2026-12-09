@@ -10,7 +10,7 @@ function load({siteToken=token,url='https://nittinchughani.github.io/echoai/',gp
  return appended;
 }
 test('analytics loads only one official beacon, with SPA tracking off',()=>{
- const result=load();assert.equal(result.length,1);assert.equal(result[0].tag,'script');assert.equal(result[0].src,'https://static.cloudflareinsights.com/beacon.min.js');assert.deepEqual(JSON.parse(result[0]['data-cf-beacon']),{token,spa:false});
+ const result=load();assert.equal(result.length,1);assert.equal(result[0].tag,'script');assert.equal(result[0].type,'module');assert.equal(result[0].src,'https://static.cloudflareinsights.com/beacon.min.js');assert.deepEqual(JSON.parse(result[0]['data-cf-beacon']),{token,spa:false});
  assert.equal(load({existing:true}).length,0);
 });
 test('analytics remains disabled without a valid public site token',()=>{

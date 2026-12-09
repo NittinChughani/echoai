@@ -118,7 +118,7 @@ Video creation produces locally rendered motion graphics, rather than realistic 
 
 ### Privacy
 
-Optional Cloudflare Web Analytics measures website traffic and performance, not conversation or account activity. It stays off until a public site token is configured. See [analytics setup and dashboard](ANALYTICS.md).
+Cloudflare Web Analytics measures website traffic and performance. ECHO does not send chat content or account activity as analytics events. Production analytics respects supported browser privacy signals. See [analytics setup and dashboard](ANALYTICS.md).
 
 Conversations and preferences are stored in your browser, separately for each signed-in account. This is local workspace separation, not encryption of browser storage. AI requests are processed externally; avoid submitting confidential information. Verified accounts can manually create encrypted cloud snapshots with a separate passphrase and a 30-day expiry. There is no automatic cloud sync. Shared conversation links contain readable text.
 

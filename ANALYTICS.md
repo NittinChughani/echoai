@@ -10,7 +10,7 @@ ECHO uses GitHub Pages, so analytics requires manual site registration. Cloudfla
 4. Set `WEB_ANALYTICS_TOKEN` in `docs/config.js` to that 32-character token, then commit and deploy through GitHub Pages. Do not add a second beacon snippet.
 5. Visit https://nittinchughani.github.io/echoai/ without a query or fragment. Check that the beacon loads and the dashboard receives data.
 
-The empty default intentionally performs no analytics network requests. The loader is production-only and skips URLs containing fragments or query strings, as well as Global Privacy Control and Do Not Track signals. It disables automatic SPA navigation measurement. No chat messages, files, microphone recordings, account identifiers, or custom events are passed by ECHO to the analytics script. Cloudflare processes browser and performance metadata according to its own privacy documentation. Shared-link visits and opted-out users are not counted. Website analytics is approximate, not a unique account count.
+The production site token is configured. Removing it disables analytics network requests. The loader is production-only and skips URLs containing fragments or query strings, as well as Global Privacy Control and Do Not Track signals. It disables automatic SPA navigation measurement. No chat messages, files, microphone recordings, account identifiers, or custom events are passed by ECHO to the analytics script. Cloudflare processes browser and performance metadata according to its own privacy documentation. Shared-link visits and opted-out users are not counted. Website analytics is approximate, not a unique account count.
 
 ## View metrics
 

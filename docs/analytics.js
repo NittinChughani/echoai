@@ -14,6 +14,7 @@
   const script = document.createElement('script');
   script.id = 'echo-analytics-beacon';
   script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  script.type = 'module';
   script.defer = true;
   script.setAttribute('data-cf-beacon', JSON.stringify({token, spa: false}));
   document.head.appendChild(script);
