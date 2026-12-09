@@ -1,5 +1,7 @@
 /* Public AI backend configuration. Never put credentials here. */
 window.ECHO_CONFIG = Object.freeze({
+  // Public Web Analytics site token (not a Cloudflare account/API credential).
+  WEB_ANALYTICS_TOKEN: '',
   PROVIDER: 'cloudflare',
   API_BASE: 'https://echo-ai.kingnkc18.workers.dev',
   // Firebase web configuration is public by design; never include service-account keys.
