@@ -119,6 +119,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     els.toast.classList.add('show');
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 3200);
   }
+  window.siteUpdateBlocked=()=>generating||!!recognition||workspace.isBusy()||workspace.hasFiles()||temporaryMode||!!els.input.value.trim();
   function activeChat() { return temporaryMode?temporaryChat:(chats.find(c => c.id === activeId) || null); }
   function icon(name) { return `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`; }
   function escapeHtml(value) {

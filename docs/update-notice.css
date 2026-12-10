@@ -1,0 +1,12 @@
+/* ECHO release notice uses the native mint palette. */
+.site-release-notice[hidden]{display:none!important}
+.site-release-notice{position:fixed;z-index:65;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:min(340px,calc(100vw - 32px));padding:17px 18px;background:var(--panel,#171717);color:var(--text,#f4f4f4);border:1px solid var(--stroke,#2b2b2b);border-left:3px solid var(--accent,#8ed6bb);border-radius:20px;box-shadow:0 16px 44px rgba(0,0,0,.28);font:inherit}
+.site-release-label{display:block;color:var(--accent,#8ed6bb);font-size:10px;font-weight:800;letter-spacing:.12em;margin-bottom:6px}
+.site-release-notice strong{display:block;font-size:16px;line-height:1.35}
+.site-release-notice p{margin:7px 0 13px;color:var(--muted,#adadad);font-size:13px;line-height:1.45}
+.site-release-actions{display:flex;gap:8px;flex-wrap:wrap}
+.site-release-actions button{min-height:40px;padding:8px 14px;border:1px solid var(--stroke,#2b2b2b);border-radius:9px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.site-release-apply{background:var(--accent,#8ed6bb);color:var(--bg,#0d0d0d);border-color:transparent!important}
+.site-release-later{background:var(--panel2,#1d1d1d);color:var(--text,#f4f4f4)}
+.site-release-actions button:focus-visible{outline:2px solid var(--accent,#8ed6bb);outline-offset:3px}
+@media print{.site-release-notice{display:none!important}}
