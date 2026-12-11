@@ -66,15 +66,18 @@
    $('echo-auth-note').textContent=message||'Unlock the full ECHO experience. No subscription required.';
    paint();const dialog=$('echo-auth-dialog');if(!dialog.open)dialog.showModal();
  }
+ function startupDeadline(promise){
+   let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Account initialization timed out.')),8000);})]).finally(()=>clearTimeout(timer));
+ }
  async function init(){
    if(!configured){paint();return;}
    try{
-     const [app,auth]=await Promise.all([
+     const [app,auth]=await startupDeadline(Promise.all([
        import('https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js'),
        import('https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js')
-     ]);
+     ]));
      sdk=auth;client=sdk.initializeAuth(app.initializeApp(cfg),{persistence:sdk.browserSessionPersistence,popupRedirectResolver:sdk.browserPopupRedirectResolver});
-     await client.authStateReady();
+     await startupDeadline(client.authStateReady());
      setUser(client.currentUser);ready=true;
      sdk.onAuthStateChanged(client,next=>{setUser(next);changed();if(next&&!busy)void verify(next);});
      if(user)void verify(user);
