@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id),cfg=window.ECHO_CONFIG?.FIREBASE;
  let client=null,sdk=null,user=null,required=false,available=false,ready=false,busy=false,verified=false,verificationNote='',initialization=null,verificationTask=null;
- let backupAccessUid=null;
+ let backupAccessUid=null,verificationEpoch=0,initializing=false;
  let profileUid=null,profile={name:'',age:'',photo:''},draftPhoto='',profileGeneration=0;
  const key=uid=>'echo.account.profile.v1:'+uid;
  const voiceKey=uid=>'echo.account.voice-consent.v1:'+uid;
@@ -29,23 +29,38 @@
    $('echo-auth-title').textContent=user?'Your ECHO account':'Continue with Google';
    $('echo-google').hidden=!!user;$('echo-google').disabled=!ready||busy;
    for(const id of ['echo-signout','echo-delete-account']){$(id).hidden=!user;$(id).disabled=busy;}
-   $('echo-retry-verification').hidden=!user||verified;$('echo-retry-verification').disabled=busy||!!verificationTask;
+   $('echo-retry-verification').hidden=!user||verified;$('echo-retry-verification').disabled=busy||verificationTask?.current===user;
    for(const id of ['echo-profile-name','echo-profile-age','echo-photo-upload','echo-photo-remove','echo-profile-save'])$(id).disabled=busy;
    $('echo-delete-final').disabled=busy||$('echo-delete-word').value!=='DELETE';
    $('echo-auth-status').textContent=user?(verified?'Google account verified by ECHO.':(verificationNote||'Signed in to Google; ECHO verification pending.')):ready?(required?'Free access · Google sign-in required after the guest trial.':'Google sign-in is optional during the account rollout.'):'Account sign-in is loading or temporarily unavailable.';
  }
  function changed(){paint();window.dispatchEvent(new Event('echo-auth-change'));}
- async function verifyRequest(current){
+ async function verifyRequest(current,epoch,signal){
+   const still=()=>user===current&&verificationEpoch===epoch&&!signal.aborted;
    try{
      const token=await sdk.getIdToken(current);
-     const res=await fetch(window.ECHO_CONFIG.API_BASE+'/api/account',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',signal:AbortSignal.timeout(25000)});
+     if(!still())return false;
+     const res=await fetch(window.ECHO_CONFIG.API_BASE+'/api/account',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});
      const data=await res.json().catch(()=>({error:'ECHO account service returned an unexpected response.',code:'account_response'}));
-     if(user!==current)return false;
+     if(!still())return false;
      verified=res.ok&&data.verified===true;backupAccessUid=verified&&data.encryptedBackup===true?current.uid:null;verificationNote=verified?'':(typeof data.error==='string'?data.error:'ECHO account verification failed.')+(data.code?' ('+String(data.code).slice(0,60)+')':'');changed();
      return verified;
-   }catch{if(user===current){verified=false;backupAccessUid=null;verificationNote='Could not reach the account service. Check your connection and retry. (account_network)';changed();}return false;}
+   }catch{if(still()){verified=false;backupAccessUid=null;verificationNote='Could not reach the account service. Check your connection and retry. (account_network)';changed();}return false;}
  }
- function verify(current){if(verificationTask)return verificationTask;verificationNote='Checking your ECHO account…';verificationTask=verifyRequest(current).finally(()=>{verificationTask=null;paint();});paint();return verificationTask;}
+ function clearVerification(){
+   verificationEpoch++;verificationTask?.controller.abort();verificationTask=null;
+   verified=false;backupAccessUid=null;verificationNote='';
+ }
+ function setUser(next){if(user!==next){clearVerification();user=next;}}
+ function verify(current){
+   if(!current||current!==user)return Promise.resolve(false);
+   if(verificationTask?.current===current)return verificationTask.promise;
+   clearVerification();verificationNote='Checking your ECHO account…';
+   const epoch=verificationEpoch,controller=new AbortController(),task={current,controller,promise:null};
+   verificationTask=task;
+   task.promise=verifyRequest(current,epoch,controller.signal).finally(()=>{if(verificationTask===task){verificationTask=null;paint();}});
+   paint();return task.promise;
+ }
  $('echo-retry-verification').addEventListener('click',()=>{if(user&&!busy)void verify(user);});
  function open(message){
    $('echo-auth-note').textContent=message||'Unlock the full ECHO experience. No subscription required.';
@@ -60,25 +75,25 @@
      ]);
      sdk=auth;client=sdk.initializeAuth(app.initializeApp(cfg),{persistence:sdk.browserSessionPersistence,popupRedirectResolver:sdk.browserPopupRedirectResolver});
      await client.authStateReady();
-     user=client.currentUser;ready=true;
-     sdk.onAuthStateChanged(client,next=>{if(user!==next){user=next;verified=false;backupAccessUid=null;}changed();if(next&&!busy)void verify(next);});
+     setUser(client.currentUser);ready=true;
+     sdk.onAuthStateChanged(client,next=>{setUser(next);changed();if(next&&!busy)void verify(next);});
      if(user)void verify(user);
-   }catch{user=null;ready=false;}finally{changed();}
+   }catch{setUser(null);ready=false;}finally{initializing=false;changed();}
  }
- function start(){if(!initialization)initialization=init();return initialization;}
+ function start(){if(!initialization&&configured){initializing=true;initialization=init();}return initialization||Promise.resolve();}
  $('echo-account').addEventListener('click',()=>open('Sign in to unlock all ECHO features.'));
  $('echo-profile-nav').addEventListener('click',()=>{open('Manage your ECHO account and local profile.');if(user&&!verified&&!busy)void verify(user);});
  $('echo-auth-dialog').addEventListener('close',resetConfirm);
  $('echo-google').addEventListener('click',async()=>{
    if(!client||!ready||busy)return;
    busy=true;paint();
-   try{const result=await sdk.signInWithPopup(client,new sdk.GoogleAuthProvider());user=result.user;verified=false;backupAccessUid=null;verificationNote='';changed();if(await verify(user))$('echo-auth-dialog').close();}
+   try{const result=await sdk.signInWithPopup(client,new sdk.GoogleAuthProvider());setUser(result.user);changed();if(await verify(result.user)&&user===result.user)$('echo-auth-dialog').close();}
    catch(e){verificationNote='Google sign-in could not complete ('+String(e?.code||'unknown')+').';if(e?.code==='auth/popup-blocked')verificationNote='Allow popups for ECHO, then retry.';}
    finally{busy=false;paint();if(!user&&verificationNote)$('echo-auth-status').textContent=verificationNote;}
  });
  $('echo-signout').addEventListener('click',async()=>{
    if(!client||busy)return;busy=true;paint();
-   try{await sdk.signOut(client);user=null;verified=false;backupAccessUid=null;changed();$('echo-auth-dialog').close();}
+   try{await sdk.signOut(client);setUser(null);changed();$('echo-auth-dialog').close();}
    catch{$('echo-auth-status').textContent='Sign-out failed. Please try again.';}
    finally{busy=false;for(const id of ['echo-signout','echo-delete-account'])$(id).disabled=false;}
  });
@@ -88,18 +103,19 @@
  $('echo-delete-final').addEventListener('click',async()=>{
    if(!client||!user||busy||$('echo-delete-word').value!=='DELETE')return;
    busy=true;paint();let message='';
-   try{const current=user,uid=current.uid;await window.EchoBackup.call('prepare-delete');if(user!==current)throw Error('Account changed.');await sdk.deleteUser(current);user=null;verified=false;backupAccessUid=null;verificationNote='';resetConfirm();changed();let cleared=window.EchoStorage?.removeAccount(localStorage,uid)===true;try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{cleared=false;}message=cleared?'ECHO account deleted. Its local workspace was cleared; other workspaces remain.':'ECHO account deleted, but some local data could not be cleared. Clear site storage if needed (this affects all accounts on this browser).';}
+   try{const current=user,uid=current.uid;await window.EchoBackup.call('prepare-delete');if(user!==current)throw Error('Account changed.');await sdk.deleteUser(current);setUser(null);resetConfirm();changed();let cleared=window.EchoStorage?.removeAccount(localStorage,uid)===true;try{localStorage.removeItem(key(uid));localStorage.removeItem(voiceKey(uid));}catch{cleared=false;}message=cleared?'ECHO account deleted. Its local workspace was cleared; other workspaces remain.':'ECHO account deleted, but some local data could not be cleared. Clear site storage if needed (this affects all accounts on this browser).';}
    catch(e){const code=String(e?.code||'unknown');message=code==='backup_exists'?String(e.message).slice(0,240):code==='recent_login_required'||code==='auth/requires-recent-login'?'For security, sign out and sign in again, then repeat the DELETE confirmation. No account was deleted.':(e?.message&&code==='unknown'?String(e.message).slice(0,240):'Account deletion did not complete ('+code+'). Please try again.');}
    finally{busy=false;paint();$('echo-auth-status').textContent=message;}
  });
  window.EchoAuth=Object.freeze({
-   profileSnapshot:()=>user?{name:profile.name||user.displayName||'',age:profile.age?Number(profile.age):null,photo:profile.photo}:null,restoreProfile:value=>{if(!user)throw Error('Sign in first.');localStorage.setItem(key(user.uid),JSON.stringify(value));profile={name:value.name,age:value.age===null?'':String(value.age),photo:value.photo};draftPhoto=profile.photo;$('echo-profile-name').value=profile.name;$('echo-profile-age').value=profile.age;syncProfile();},required:()=>required,signedIn:()=>!!user&&verified,backupAccess:()=>!!user&&verified&&backupAccessUid===user.uid,voiceConsent,setVoiceConsent,voiceSession:()=>user?.uid||null,hasGoogleSession:()=>!!user,verifySession:()=>user?verify(user):Promise.resolve(false),guest:()=>required&&(!user||!verified),
+   profileSnapshot:()=>user?{name:profile.name||user.displayName||'',age:profile.age?Number(profile.age):null,photo:profile.photo}:null,restoreProfile:value=>{if(!user)throw Error('Sign in first.');localStorage.setItem(key(user.uid),JSON.stringify(value));profile={name:value.name,age:value.age===null?'':String(value.age),photo:value.photo};draftPhoto=profile.photo;$('echo-profile-name').value=profile.name;$('echo-profile-age').value=profile.age;syncProfile();},start,initializing:()=>initializing,required:()=>required,signedIn:()=>!!user&&verified,backupAccess:()=>!!user&&verified&&backupAccessUid===user.uid,voiceConsent,setVoiceConsent,voiceSession:()=>user?.uid||null,hasGoogleSession:()=>!!user,verifySession:()=>user?verify(user):Promise.resolve(false),guest:()=>required&&(!user||!verified),
    updateRequired:(value,setupReady)=>{const nextRequired=value===true,nextAvailable=setupReady===true||nextRequired;if(required!==nextRequired||available!==nextAvailable){required=nextRequired;available=nextAvailable;changed();if(available)void start();}},
    open,
    async headers(){
-     if(required||available)await start();
+     if(required||available||initialization)await start();
      const headers={'content-type':'application/json'};
-     if(user)headers.Authorization='Bearer '+await sdk.getIdToken(user);
+     const current=user;
+     if(current){const token=await sdk.getIdToken(current);if(user!==current)throw Error('Account changed. Try again.');headers.Authorization='Bearer '+token;}
      return headers;
    }
  });
