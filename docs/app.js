@@ -59,7 +59,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   let autoFallback = true;
   const RECOVERY_DELAYS = [0,2500,8000,12000];
   const TOTAL_RESPONSE_MS = 150000;
-  let healthVersion=0,imageAvailable=false,healthError=null;
+  let healthVersion=0,healthRequest=0,imageAvailable=false,healthError=null,capabilityState='checking';
+  const accountInitializing=()=>window.EchoAuth?.initializing?.()===true;
   const IMAGE_UNAVAILABLE='Image generation is not available yet.';
   const imageAccess=()=>imageAvailable&&window.EchoAuth?.signedIn()===true;
   const MODE_LABEL = { quick:'Vazel 1 Flash', balanced:'Vazel 1', advanced:'Vazel 1 Pro', developer:'Vazel 1 Code', video:'Create video', image:'Create image' };
@@ -502,12 +503,14 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     const image=$('menu-image'),imageLocked=!imageAccess();
     image.disabled=generating||imageLocked;
     image.dataset.unavailable=String(!imageAvailable);
+    image.dataset.loadingState=capabilityState==='checking'?'loading':imageAvailable?'ready':'unavailable';
     setAccessLock(image,imageLocked,!imageAvailable?IMAGE_UNAVAILABLE:'Sign in with Google to unlock');
+    if(capabilityState==='checking'&&imageLocked)image.title='Checking image generation availability…';
     const imageOption=els.model.querySelector('option[value="image"]');if(imageOption)imageOption.disabled=imageLocked;
-    const mic=$('voice-input');mic.disabled=generating||voiceLocked;setAccessLock(mic,voiceLocked,'Sign in and verify your account to use cloud voice');if(!voiceLocked)mic.title='Dictate using cloud transcription';
+    const mic=$('voice-input');mic.dataset.loadingState=accountInitializing()?'loading':voiceLocked?'unavailable':'ready';mic.disabled=generating||voiceLocked;setAccessLock(mic,voiceLocked,'Sign in and verify your account to use cloud voice');if(!voiceLocked)mic.title='Dictate using cloud transcription';
   }
   function updateSend() {
-    els.send.disabled = generating || (model==='image'&&!imageAccess()) || workspace.isBusy() || (!els.input.value.trim()&&(['video','image'].includes(model)||!workspace.hasFiles()));
+    els.send.disabled = accountInitializing() || generating || (model==='image'&&!imageAccess()) || workspace.isBusy() || (!els.input.value.trim()&&(['video','image'].includes(model)||!workspace.hasFiles()));
     els.send.hidden = generating;
     els.stop.hidden = !generating;
     els.model.disabled = generating;
@@ -995,7 +998,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     void cloudDictate();
   }
   function send() {
-    if (generating || workspace.isBusy()) return;
+    if (accountInitializing() || generating || workspace.isBusy()) return;
     if(model==='image'&&!imageAccess()){showToast(IMAGE_UNAVAILABLE);return;}
     if(recognition){recognition.stop();return;}
     if(window.EchoAuth?.guest()&&(model!=='quick'||workspace.hasFiles())){window.EchoAuth.open();return;}
@@ -1017,7 +1020,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     void respondAndName(chat);
   }
   function regenerateAnswer() {
-    if (generating||workspace.isBusy()) return;
+    if (accountInitializing()||generating||workspace.isBusy()) return;
     const chat = activeChat();
     if (!chat) return;
     const lastUser=chat.messages.at(-1)?.role==='assistant'?chat.messages.at(-2):chat.messages.at(-1);
@@ -1041,10 +1044,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   }
   async function checkHealth(){
     if(generating)return;
-    imageAvailable=false;healthError=null;updateSend();
-    if(!useCloudflare){setPresence('ready','Free AI · limited','Anonymous hosted AI; provider limits apply.');return;}
-    if(!isValidApi){setPresence('limited','AI setup needed','The owner needs to configure the Worker URL.');return;}
-    if(navigator.onLine===false){setPresence('offline','Offline','Reconnect to use ECHO.');return;}
+    const request=++healthRequest;
+    capabilityState='checking';imageAvailable=false;healthError=null;updateSend();
+    if(!useCloudflare){capabilityState='unavailable';updateSend();setPresence('ready','Free AI · limited','Anonymous hosted AI; provider limits apply.');return;}
+    if(!isValidApi){capabilityState='unavailable';updateSend();setPresence('limited','AI setup needed','The owner needs to configure the Worker URL.');return;}
+    if(navigator.onLine===false){capabilityState='unavailable';updateSend();setPresence('offline','Offline','Reconnect to use ECHO.');return;}
     setPresence('checking','Connecting…','Checking gateway, not running inference.');
     const version=healthVersion;
     for(let i=0;i<2;i++){
@@ -1053,19 +1057,22 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
         if(!res.ok)throw window.EchoErrors.error(res.status,'The ECHO gateway could not complete the health check.');
         const status=await res.json();
+        if(request!==healthRequest||navigator.onLine===false)return;
         window.EchoAuth?.updateRequired(status.visitorsNeedLogin,status.accountSetupReady);window.EchoPlus?.backupReady(status.encryptedBackup===true);
-        if(status.ready)workspace.setVision(status.vision===true);
+        workspace.setVision(status.ready===true&&status.vision===true);
+        capabilityState='ready';imageAvailable=status.ready===true&&status.imageGeneration===true;updateSend();
         if(version!==healthVersion||generating)return;
-        imageAvailable=status.ready===true&&status.imageGeneration===true;updateSend();
         if(status.ready)setPresence('ready','Cloud AI · Free','Gateway reachable. Model availability and shared daily allowance can vary.');
         else setPresence('limited','AI setup needed','The AI binding is not ready.');
         return;
       }catch(e){
+        if(request!==healthRequest)return;
+        if(i===1||version!==healthVersion||generating){capabilityState='unavailable';imageAvailable=false;updateSend();}
         if(version!==healthVersion||generating)return;
         if(i===1){healthError={httpStatus:e?.httpStatus,message:'The gateway could not be reached. Try checking the connection again.',kind:navigator.onLine===false?'offline':e?.name==='AbortError'?'timeout':'network'};setPresence('recovering','Connection paused','Sending a message will retry the connection.');return;}
       }finally{clearTimeout(timer);}
       await new Promise(resolve=>setTimeout(resolve,2500));
-      if(version!==healthVersion||generating)return;
+      if(request!==healthRequest||version!==healthVersion||generating){if(request===healthRequest){capabilityState='unavailable';updateSend();}return;}
     }
   }
   function openPreferences(showModels) {
@@ -1103,7 +1110,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('reasoning-effort').addEventListener('change',()=>{const value=$('reasoning-effort').value;if(['low','medium','high'].includes(value)){reasoningEffort=value;persist();}});
     bindModelPicker();
     window.addEventListener('online',()=>{if(!generating)void checkHealth();});
-    window.addEventListener('offline',()=>{imageAvailable=false;healthError={kind:'offline',message:'Reconnect to use ECHO.'};updateSend();setPresence('offline','Offline','Your browser is offline.');});
+    window.addEventListener('offline',()=>{healthRequest++;capabilityState='unavailable';imageAvailable=false;healthError={kind:'offline',message:'Reconnect to use ECHO.'};updateSend();setPresence('offline','Offline','Your browser is offline.');});
     els.theme.addEventListener('click',toggleTheme);
     $('model-info').addEventListener('click',()=>{ openPreferences(true); });
     $('open-settings').addEventListener('click',()=>openPreferences(false));
@@ -1155,5 +1162,8 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     if(recognition?.session&&recognition.session!==account)recognition.abort();
     if(window.EchoAuth?.guest()&&model!=='quick'&&!generating){model=lastChatModel='quick';els.model.value=model;syncModelPicker();}updateSend();if($('palette-dialog').open)renderPalette();
   };window.addEventListener('echo-auth-change',applyAccount);applyAccount();
-  renderAll();resizeInput();void checkHealth();
+  renderAll();resizeInput();
+  // Render the local workspace first; auth discovery and gateway capability lookup overlap.
+  if(useCloudflare&&isValidApi){void window.EchoAuth?.start?.();updateSend();}
+  void checkHealth();
 })();
