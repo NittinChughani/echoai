@@ -35,3 +35,15 @@ test('production fallback forwards only a valid bearer to fixed Worker endpoint 
  global.fetch=async()=>Response.json({error:'Denied',code:'sign_in_required'},{status:403});assert.equal((await POST(req())).status,403);
  }finally{global.fetch=old;}
 });
+
+test('account rate limit does not trigger a retry storm or unlock guest features',async()=>{
+ let calls=0;
+ const {auth}=await authHarness(async()=>{calls++;return Response.json({error:'Too many requests',code:'account_rate_limited',retryAfter:60},{status:429});});
+ assert.equal(calls,1);assert.equal(auth.signedIn(),false);assert.equal(auth.guest(),true);
+ assert.equal(await auth.verifySession(),false);assert.equal(calls,1);
+});
+test('already verified sessions avoid redundant account lookups',async()=>{
+ let calls=0;
+ const {auth}=await authHarness(async()=>{calls++;return Response.json({verified:true,encryptedBackup:true});});
+ assert.equal(await auth.verifySession(),true);assert.equal(calls,1);
+});

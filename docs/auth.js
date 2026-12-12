@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id),cfg=window.ECHO_CONFIG?.FIREBASE;
  let client=null,sdk=null,user=null,required=false,available=false,ready=false,busy=false,verified=false,verificationNote='',initialization=null,verificationTask=null;
- let backupAccessUid=null,verificationEpoch=0,initializing=false;
+ let backupAccessUid=null,verificationEpoch=0,initializing=false,retryNotBefore=0;
  let profileUid=null,profile={name:'',age:'',photo:''},draftPhoto='',profileGeneration=0;
  const key=uid=>'echo.account.profile.v1:'+uid;
  const voiceKey=uid=>'echo.account.voice-consent.v1:'+uid;
@@ -57,10 +57,16 @@
          verified=true;backupAccessUid=data.encryptedBackup===true?current.uid:null;verificationNote='';changed();return true;
        }
        error=(typeof data.error==='string'?data.error:'ECHO account verification failed.')+(data.code?' ('+String(data.code).slice(0,60)+')':'');
+       if(res.status===429){
+         const seconds=Number(data.retryAfter);
+         retryNotBefore=Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(300,Math.max(60,seconds)):60)*1000;
+         error='Too many account checks. Please retry in a minute. (account_rate_limited)';
+         break;
+       }
        if((res.status===401||res.status===403)&&data.code==='sign_in_required'){
          if(refresh)break;
          refresh=true;
-       }else if(!(res.status===429||res.status>=500||data.code==='account_response'))break;
+       }else if(!(res.status>=500||data.code==='account_response'))break;
      }catch{if(!still())return false;error='Could not reach the account service. Check your connection and retry. (account_network)';}
      if(attempt<2&&still()){verificationNote='Retrying ECHO account verification…';paint();}
    }
@@ -71,10 +77,12 @@
    verificationEpoch++;verificationTask?.controller.abort();verificationTask=null;
    verified=false;backupAccessUid=null;verificationNote='';
  }
- function setUser(next){if(user!==next){clearVerification();user=next;}}
+ function setUser(next){if(user!==next){clearVerification();retryNotBefore=0;user=next;}}
  function verify(current){
    if(!current||current!==user)return Promise.resolve(false);
    if(verificationTask?.current===current)return verificationTask.promise;
+   if(verified)return Promise.resolve(true);
+   if(Date.now()<retryNotBefore){verificationNote='Too many account checks. Please wait '+Math.ceil((retryNotBefore-Date.now())/1000)+' seconds before retrying.';paint();return Promise.resolve(false);}
    clearVerification();verificationNote='Checking your ECHO account…';
    const epoch=verificationEpoch,controller=new AbortController(),task={current,controller,promise:null};
    verificationTask=task;

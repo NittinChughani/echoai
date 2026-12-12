@@ -133,3 +133,10 @@ test('external image provider uses a fixed model and rejects redirects, quotas a
   const output=await run();assert.equal(output.mime,'image/png');assert.deepEqual(Buffer.from(output.bytes),Buffer.from(png,'base64'));
  }finally{global.fetch=old;}
 });
+
+test('account verification uses independent limiter and returns bounded retry guidance',async()=>{
+ let accountCalls=0,chatCalls=0;
+ const env={ECHO_AUTH_REQUIRED:'1',FIREBASE_PROJECT_ID:'echo-ai-9ce60',FIREBASE_API_KEY:'AIza'+'A'.repeat(35),GUEST_TRIAL:{},CHAT_LIMITER:{limit:async()=>{chatCalls++;return {success:true};}},ACCOUNT_LIMITER:{limit:async()=>{accountCalls++;return {success:false};}}};
+ const res=await handler.fetch(request('/api/account',{},{}),env);
+ assert.equal(res.status,429);assert.equal((await res.json()).retryAfter,60);assert.equal(accountCalls,1);assert.equal(chatCalls,0);
+});
