@@ -1,9 +1,9 @@
 # ECHO account and creative upgrade — owner setup
 
-ECHO uses Firebase Authentication on Spark, GitHub Pages, and Cloudflare Workers Free. No paid services are required. Do not enable Blaze, paid AI Gateway credits, paid APIs or automatic billing.
+ECHO uses Firebase Authentication on Spark, Vercel at https://chatecho.vercel.app/, and Cloudflare Workers Free. The legacy GitHub Pages site remains available during migration. No paid services are required. Do not enable Blaze, paid AI Gateway credits, paid APIs or automatic billing.
 
 ## Firebase
-The public web config for project `echo-ai-9ce60` is in docs/config.js. In Firebase Console verify Spark, Google sign-in enabled, and Authentication > Settings > Authorized domains includes `nittinchughani.github.io`. No Firestore, Storage, Hosting or service-account private key required. Use popup sign-in and session persistence. GitHub Pages projects under this username share an origin; review same-origin scripts before production use or move to a dedicated trusted origin. The Sign in button is available when the Worker reports accountSetupReady. Google sign-in is optional while ECHO_AUTH_REQUIRED is 0, and the account dialog verifies the Firebase ID token against /api/account even during this rollout. Mandatory guest restrictions start only when ECHO_AUTH_REQUIRED is 1.
+The public web config for project `echo-ai-9ce60` is in docs/config.js. In Firebase Console verify Spark, Google sign-in enabled, and Authentication > Settings > Authorized domains includes `chatecho.vercel.app` and the legacy `nittinchughani.github.io`. No Firestore, Storage, Hosting or service-account private key required. Use popup sign-in and session persistence. GitHub Pages projects under this username share an origin; review same-origin scripts before production use or move to a dedicated trusted origin. The Sign in button is available when the Worker reports accountSetupReady. Google sign-in is optional while ECHO_AUTH_REQUIRED is 0, and the account dialog verifies the Firebase ID token against /api/account even during this rollout. Mandatory guest restrictions start only when ECHO_AUTH_REQUIRED is 1.
 
 ## Cloudflare
 The repository's wrangler.toml declares the existing AI binding, the new SQLite Durable Object export GuestTrial and GUEST_TRIAL binding, and CHAT_LIMITER. The branch-scoped GitHub Actions bootstrap validates source and performs a dry run before deploying the existing Worker with both activation flags off. The owner stores CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Actions secrets; never paste them into code. A successful health check verifies accountSetupReady and both disabled flags. Keep the Workers plan Free. Add these variables:
@@ -60,3 +60,7 @@ Z-Image Turbo (`tongyi-mai/z-image-turbo`) via Pollinations is the sole image ge
 
 Provider documentation: https://gen.pollinations.ai/docs
 Model: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+
+## Current Vercel production rollout
+
+The Vercel build copies `docs/` into `dist/`, generates valid revision metadata and updates standalone error page paths for the root origin. GitHub Pages source remains unchanged. The current Worker enables guest restrictions and encrypted backup; images remain disabled. Vercel account verification can fall back to the same-origin API after a transient direct request failure. The dedicated ACCOUNT_LIMITER allows 60 preflights/minute per trusted ingress IP; 429 stops automatic retries for at least 60 seconds. Shared networks and server-side egress can still hit quotas; this is not a load-test guarantee. The legacy Pages origin stays allowlisted until the migration is complete.

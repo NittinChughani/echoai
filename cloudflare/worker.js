@@ -393,7 +393,7 @@ export default {
     if (request.method === 'GET' && pathname === '/') {
       return json({ service: 'ECHO AI backend', message: 'Website: https://chatecho.vercel.app/' }, 200, SITE_ORIGIN);
     }
-    // Only the GitHub Pages browser origin is allowed to use the API.
+    // Only the two explicitly authorized ECHO origins may use the API.
     if (!SITE_ORIGINS.has(origin)) {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
@@ -409,8 +409,9 @@ export default {
       if(request.method!=='POST')return err('Only POST is supported.',405,origin);
       if(!AUTH_READY(env))return err('ECHO account access is not configured yet.',503,origin);
       try {
-        const rate=await env.CHAT_LIMITER.limit({key:'account-check:'+(request.headers.get('CF-Connecting-IP')||'unknown')});
-        if(!rate.success)return err('Too many account checks. Please try again shortly.',429,origin);
+        const limiter=env.ACCOUNT_LIMITER||env.CHAT_LIMITER;
+        const rate=await limiter.limit({key:'account-check:'+(request.headers.get('CF-Connecting-IP')||'unknown')});
+        if(!rate.success)return json({error:'Too many account checks. Please try again shortly.',code:'account_rate_limited',retryAfter:60},429,origin);
       } catch {return json({error:'Account verification rate limiter is unavailable.',code:'account_rate_limiter'},503,origin);}
       const access=await authorize(request,env,origin,true,true);
       if(access.error)return access.error;

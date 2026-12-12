@@ -11,6 +11,6 @@ export async function POST(request){
    const data=await upstream.json();
    if(upstream.ok&&data.verified===true)return reply(200,{verified:true,encryptedBackup:data.encryptedBackup===true});
    const status=upstream.status>=400&&upstream.status<=599?upstream.status:502;
-   return reply(status,{error:typeof data.error==='string'?data.error.slice(0,240):'Account verification unavailable.',code:typeof data.code==='string'?data.code.slice(0,60):'account_response'});
+   return reply(status,{error:typeof data.error==='string'?data.error.slice(0,240):'Account verification unavailable.',code:typeof data.code==='string'?data.code.slice(0,60):'account_response',...(status===429?{retryAfter:60}:{})});
  }catch{return reply(503,{error:'Account verification temporarily unavailable.',code:'account_network'});}
 }

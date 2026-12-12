@@ -31,6 +31,7 @@
    const ctl=new AbortController();controller=ctl;const timer=setTimeout(()=>ctl.abort(),15000);
    try{
      const response=await fetch('/api/login-captcha',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token}),cache:'no-store',signal:ctl.signal});
+     if(response.status===429){if(active&&current===epoch){clearApproval();emit();status('Too many verification attempts. Wait a minute before retrying.',true);}return;}
      const data=await response.json();
      if(!active||current!==epoch)return;
      if(!response.ok||data.verified!==true)throw Error('Verification was not accepted.');

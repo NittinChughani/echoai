@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
       - name: JavaScript syntax
         run: |
-          for file in docs/*.js; do node --check "$file"; done
+          for file in docs/*.js api/*.mjs scripts/build-vercel.cjs; do node --check "$file"; done
       - name: File engine and motion tests
         run: node --test tests/*.test.cjs
       - name: Test SQLite snapshot retention in local Workers runtime

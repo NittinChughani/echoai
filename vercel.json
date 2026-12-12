@@ -1,6 +1,26 @@
 {
   "framework": null,
-  "outputDirectory": "docs",
-  "buildCommand": "",
-  "installCommand": "echo \"No dependencies required\""
+  "outputDirectory": "dist",
+  "buildCommand": "node scripts/build-vercel.cjs",
+  "installCommand": "echo \"No dependencies required\"",
+  "headers": [
+    {
+      "source": "/release.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    }
+  ]
 }
