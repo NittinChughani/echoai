@@ -30,7 +30,7 @@
    clearApproval();emit();status('Checking verification…');
    const ctl=new AbortController();controller=ctl;const timer=setTimeout(()=>ctl.abort(),15000);
    try{
-     const response=await fetch(cfg.API_BASE+'/api/login-captcha',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token}),cache:'no-store',signal:ctl.signal});
+     const response=await fetch('/api/login-captcha',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token}),cache:'no-store',signal:ctl.signal});
      const data=await response.json();
      if(!active||current!==epoch)return;
      if(!response.ok||data.verified!==true)throw Error('Verification was not accepted.');

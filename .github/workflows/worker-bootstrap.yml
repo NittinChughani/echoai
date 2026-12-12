@@ -55,6 +55,13 @@ jobs:
           done
           echo 'Expected Worker activation flags and readiness were not observed.'
           exit 1
+      - name: Verify Vercel origin and reject unrelated origins
+        run: |
+          curl --fail --silent --show-error --max-time 15 -H 'Origin: https://chatecho.vercel.app' -D /tmp/echo-vercel-headers 'https://echo-ai.kingnkc18.workers.dev/api/health' > /tmp/echo-vercel-health.json
+          grep -i '^access-control-allow-origin: https://chatecho.vercel.app' /tmp/echo-vercel-headers
+          node -e "if(require('/tmp/echo-vercel-health.json').ready!==true)process.exit(1)"
+          status=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' -H 'Origin: https://unrelated.example' 'https://echo-ai.kingnkc18.workers.dev/api/health')
+          test "$status" = "403"
       - name: Test account access controls
         run: |
           status=$(curl --silent --show-error -o /tmp/echo-account.json -w '%{http_code}' \

@@ -2,8 +2,9 @@
 window.ECHO_CONFIG = Object.freeze({
   // Public Web Analytics site token (not a Cloudflare account/API credential).
   WEB_ANALYTICS_TOKEN: '80b8909d0c114e4c95716bc8c7ecf951',
-  // Activate only after deploying the login verification route and installing its Worker secret.
-  LOGIN_TURNSTILE_ENABLED: false,
+  WEB_ANALYTICS_VERCEL_TOKEN: 'b627630b90b7464e8fbd7388f5aeae0d',
+  // Production Vercel login only; legacy Pages remains unchanged during migration.
+  LOGIN_TURNSTILE_ENABLED: window.location?.origin === 'https://chatecho.vercel.app',
   LOGIN_TURNSTILE_SITEKEY: '0x4AAAAAAGsEvjmvuB3LbkJ-',
   PROVIDER: 'cloudflare',
   API_BASE: 'https://echo-ai.kingnkc18.workers.dev',

@@ -2,11 +2,12 @@
    Do not instrument chat interactions, shared links or account events. */
 (function () {
   'use strict';
-  const token = window.ECHO_CONFIG?.WEB_ANALYTICS_TOKEN;
-  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/i.test(token)) return;
   const url = window.location;
-  if (url.origin !== 'https://nittinchughani.github.io' ||
-      !['/echoai/', '/echoai/index.html'].includes(url.pathname) ||
+  const isVercel = url.origin === 'https://chatecho.vercel.app';
+  const isPages = url.origin === 'https://nittinchughani.github.io';
+  const token = isVercel ? window.ECHO_CONFIG?.WEB_ANALYTICS_VERCEL_TOKEN : window.ECHO_CONFIG?.WEB_ANALYTICS_TOKEN;
+  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/i.test(token)) return;
+  if (!(isVercel && ['/','/index.html'].includes(url.pathname) || isPages && ['/echoai/','/echoai/index.html'].includes(url.pathname)) ||
       url.search || url.hash) return;
   if (navigator.globalPrivacyControl === true ||
       navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
