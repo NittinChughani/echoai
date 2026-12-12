@@ -37,17 +37,35 @@
    $('echo-auth-status').textContent=user?(verified?'Google account verified by ECHO.':(verificationNote||'Signed in to Google; ECHO verification pending.')):ready?(required?'Free access · Google sign-in required after the guest trial.':'Google sign-in is optional during the account rollout.'):'Account sign-in is loading or temporarily unavailable.';
  }
  function changed(){paint();window.dispatchEvent(new Event('echo-auth-change'));}
+ // Account verification is separate from Firebase sign-in. Never grant access on a failed check.
  async function verifyRequest(current,epoch,signal){
    const still=()=>user===current&&verificationEpoch===epoch&&!signal.aborted;
-   try{
-     const token=await sdk.getIdToken(current);
-     if(!still())return false;
-     const res=await fetch(window.ECHO_CONFIG.API_BASE+'/api/account',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});
-     const data=await res.json().catch(()=>({error:'ECHO account service returned an unexpected response.',code:'account_response'}));
-     if(!still())return false;
-     verified=res.ok&&data.verified===true;backupAccessUid=verified&&data.encryptedBackup===true?current.uid:null;verificationNote=verified?'':(typeof data.error==='string'?data.error:'ECHO account verification failed.')+(data.code?' ('+String(data.code).slice(0,60)+')':'');changed();
-     return verified;
-   }catch{if(still()){verified=false;backupAccessUid=null;verificationNote='Could not reach the account service. Check your connection and retry. (account_network)';changed();}return false;}
+   const direct=window.ECHO_CONFIG.API_BASE+'/api/account';
+   const production=window.location?.origin==='https://chatecho.vercel.app';
+   let error='Could not reach the account service. Check your connection and retry. (account_network)';
+   let refresh=false;
+   for(let attempt=0;attempt<3&&still();attempt++){
+     try{
+       const token=await sdk.getIdToken(current,refresh);
+       if(!still())return false;
+       // On the production site, a same-origin fallback can recover blocked cross-origin preflights.
+       const endpoint=production&&attempt===1?'/api/account':direct;
+       const res=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:'{}',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])});
+       const data=await res.json().catch(()=>({error:'ECHO account service returned an unexpected response.',code:'account_response'}));
+       if(!still())return false;
+       if(res.ok&&data.verified===true){
+         verified=true;backupAccessUid=data.encryptedBackup===true?current.uid:null;verificationNote='';changed();return true;
+       }
+       error=(typeof data.error==='string'?data.error:'ECHO account verification failed.')+(data.code?' ('+String(data.code).slice(0,60)+')':'');
+       if((res.status===401||res.status===403)&&data.code==='sign_in_required'){
+         if(refresh)break;
+         refresh=true;
+       }else if(!(res.status===429||res.status>=500||data.code==='account_response'))break;
+     }catch{if(!still())return false;error='Could not reach the account service. Check your connection and retry. (account_network)';}
+     if(attempt<2&&still()){verificationNote='Retrying ECHO account verification…';paint();}
+   }
+   if(still()){verified=false;backupAccessUid=null;verificationNote=error;changed();}
+   return false;
  }
  function clearVerification(){
    verificationEpoch++;verificationTask?.controller.abort();verificationTask=null;
@@ -90,6 +108,8 @@
  $('echo-profile-nav').addEventListener('click',()=>{open('Manage your ECHO account and local profile.');if(user&&!verified&&!busy)void verify(user);});
  $('echo-auth-dialog').addEventListener('close',()=>{resetConfirm();window.EchoLoginCaptcha.close();});
  window.addEventListener('echo-login-captcha-change',paint);
+ // Reconnect a signed-in but unverified session when connectivity returns.
+ window.addEventListener('online',()=>{if(user&&!verified&&!verificationTask&&!busy)void verify(user);});
  $('echo-google').addEventListener('click',async()=>{
    if(!client||!ready||busy||!window.EchoLoginCaptcha.consume())return;
    busy=true;paint();
