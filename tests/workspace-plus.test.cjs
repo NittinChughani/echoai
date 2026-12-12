@@ -43,12 +43,16 @@ test('account initialization is independent and verification is scoped to the ac
  const el=id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,disabled:false,open:false,children:[],addEventListener(){},replaceChildren(){},append(){},close(){this.open=false;},showModal(){this.open=true;}});return elements.get(id);};
  let authChange;
  const sdk={browserSessionPersistence:{},browserPopupRedirectResolver:{},initializeAuth:()=>({currentUser:alice,authStateReady:()=>ready.promise}),onAuthStateChanged:(_client,fn)=>{authChange=fn;},getIdToken:async user=>'token-'+user.uid};
- const window={ECHO_CONFIG:{API_BASE:'https://example.test',FIREBASE:{apiKey:'test',projectId:'echo-ai-9ce60',authDomain:'echo-ai-9ce60.firebaseapp.com'}},dispatchEvent:e=>events.set(e.type,true)};
+ const listeners=new Map();
+ const window={ECHO_CONFIG:{API_BASE:'https://example.test',LOGIN_TURNSTILE_ENABLED:false,FIREBASE:{apiKey:'test',projectId:'echo-ai-9ce60',authDomain:'echo-ai-9ce60.firebaseapp.com'}},addEventListener:(type,fn)=>{listeners.set(type,fn);},dispatchEvent:e=>{events.set(e.type,true);listeners.get(e.type)?.(e);}};
  const fetch=(_url,opts)=>{const gate=defer();requests.push({token:opts.headers.Authorization,signal:opts.signal,gate});return gate.promise;};
  const source=fs.readFileSync(path.join(__dirname,'../docs/auth.js'),'utf8')
   .replace("import('https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js')","Promise.resolve({initializeApp:cfg=>cfg})")
   .replace("import('https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js')","Promise.resolve(sdkMock)");
- vm.runInNewContext(source,{window,document:{getElementById:el,createElement:()=>el('img')},localStorage:{getItem:()=>null},sdkMock:sdk,fetch,AbortController,AbortSignal,Event,setTimeout,clearTimeout});
+ const context=vm.createContext({window,document:{getElementById:el,createElement:()=>el('img')},localStorage:{getItem:()=>null},sdkMock:sdk,fetch,AbortController,AbortSignal,Event,setTimeout,clearTimeout});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../docs/login-captcha.js'),'utf8'),context);
+ assert.equal(window.EchoLoginCaptcha.enabled,false);assert.equal(window.EchoLoginCaptcha.canSignIn(),true);
+ vm.runInContext(source,context);
  const auth=window.EchoAuth,init=auth.start();assert.equal(auth.initializing(),true);
  ready.resolve();await init;await flush();
  assert.equal(auth.initializing(),false);assert.equal(auth.voiceSession(),'alice');assert.equal(requests.length,1);
