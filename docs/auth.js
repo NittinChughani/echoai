@@ -27,7 +27,9 @@
    $('echo-account').textContent='Sign in';
    $('echo-profile-nav').hidden=!user;$('echo-profile').hidden=!user;syncProfile();
    $('echo-auth-title').textContent=user?'Your ECHO account':'Continue with Google';
-   $('echo-google').hidden=!!user;$('echo-google').disabled=!ready||busy;
+   $('echo-google').hidden=!!user;$('echo-google').disabled=!ready||busy||!window.EchoLoginCaptcha.canSignIn();
+   $('echo-login-captcha').hidden=!!user||!window.EchoLoginCaptcha.enabled;
+   if(user)window.EchoLoginCaptcha.close();
    for(const id of ['echo-signout','echo-delete-account']){$(id).hidden=!user;$(id).disabled=busy;}
    $('echo-retry-verification').hidden=!user||verified;$('echo-retry-verification').disabled=busy||verificationTask?.current===user;
    for(const id of ['echo-profile-name','echo-profile-age','echo-photo-upload','echo-photo-remove','echo-profile-save'])$(id).disabled=busy;
@@ -64,7 +66,7 @@
  $('echo-retry-verification').addEventListener('click',()=>{if(user&&!busy)void verify(user);});
  function open(message){
    $('echo-auth-note').textContent=message||'Unlock the full ECHO experience. No subscription required.';
-   paint();const dialog=$('echo-auth-dialog');if(!dialog.open)dialog.showModal();
+   paint();const dialog=$('echo-auth-dialog');if(!dialog.open)dialog.showModal();if(!user)void window.EchoLoginCaptcha.open();
  }
  function startupDeadline(promise){
    let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Account initialization timed out.')),8000);})]).finally(()=>clearTimeout(timer));
@@ -86,13 +88,14 @@
  function start(){if(!initialization&&configured){initializing=true;initialization=init();}return initialization||Promise.resolve();}
  $('echo-account').addEventListener('click',()=>open('Sign in to unlock all ECHO features.'));
  $('echo-profile-nav').addEventListener('click',()=>{open('Manage your ECHO account and local profile.');if(user&&!verified&&!busy)void verify(user);});
- $('echo-auth-dialog').addEventListener('close',resetConfirm);
+ $('echo-auth-dialog').addEventListener('close',()=>{resetConfirm();window.EchoLoginCaptcha.close();});
+ window.addEventListener('echo-login-captcha-change',paint);
  $('echo-google').addEventListener('click',async()=>{
-   if(!client||!ready||busy)return;
+   if(!client||!ready||busy||!window.EchoLoginCaptcha.consume())return;
    busy=true;paint();
    try{const result=await sdk.signInWithPopup(client,new sdk.GoogleAuthProvider());setUser(result.user);changed();if(await verify(result.user)&&user===result.user)$('echo-auth-dialog').close();}
    catch(e){verificationNote='Google sign-in could not complete ('+String(e?.code||'unknown')+').';if(e?.code==='auth/popup-blocked')verificationNote='Allow popups for ECHO, then retry.';}
-   finally{busy=false;paint();if(!user&&verificationNote)$('echo-auth-status').textContent=verificationNote;}
+   finally{busy=false;paint();if(!user){if(verificationNote)$('echo-auth-status').textContent=verificationNote;if($('echo-auth-dialog').open)void window.EchoLoginCaptcha.open();}}
  });
  $('echo-signout').addEventListener('click',async()=>{
    if(!client||busy)return;busy=true;paint();

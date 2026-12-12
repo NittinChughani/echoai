@@ -397,11 +397,29 @@ export default {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
     if (request.method === 'OPTIONS') {
-      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account' && pathname !== '/api/transcribe' && pathname !== '/api/backup') return err('Not found.', 404, origin);
+      if (pathname !== '/api/chat' && pathname !== '/api/advanced-chat' && pathname !== '/api/health' && pathname !== '/api/image' && pathname !== '/api/account' && pathname !== '/api/transcribe' && pathname !== '/api/backup' && pathname !== '/api/login-captcha') return err('Not found.', 404, origin);
       return new Response(null, { status: 204, headers: cors(origin) });
     }
     if (pathname === '/api/health' && request.method === 'GET') {
       return json({ service:'ECHO', provider:'cloudflare', ready:typeof env.AI?.run === 'function' && (!AUTH_REQUIRED(env)||AUTH_READY(env)), accountSetupReady:AUTH_READY(env), encryptedBackup:env.ECHO_BACKUP_ENABLED==='1'&&AUTH_READY(env), imageGeneration:IMAGE_READY(env), visitorsNeedLogin:AUTH_REQUIRED(env), vision:true, videoComposition:true, advancedModels:true, developerVision:true }, 200, origin);
+    }
+    // Login-dialog CAPTCHA only. Guest and authenticated AI requests remain unchanged.
+    if(pathname==='/api/login-captcha'){
+      if(request.method!=='POST')return err('Only POST is supported.',405,origin);
+      if(!env.ECHO_LOGIN_TURNSTILE_SECRET)return err('Login verification is not configured.',503,origin);
+      if(!request.headers.get('content-type')?.toLowerCase().includes('application/json'))return err('Expected JSON.',415,origin);
+      if(Number(request.headers.get('content-length')||0)>4096)return err('Request too large.',413,origin);
+      try{
+        if(!env.CHAT_LIMITER||(await env.CHAT_LIMITER.limit({key:'login-captcha:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success!==true)return err('Too many verification attempts.',429,origin);
+        const raw=await request.text();if(raw.length>4096)return err('Request too large.',413,origin);
+        const {token}=JSON.parse(raw);
+        if(typeof token!=='string'||!token.trim()||token.length>2048)return err('Verification token required.',400,origin);
+        const result=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret:env.ECHO_LOGIN_TURNSTILE_SECRET,response:token}),redirect:'error',signal:AbortSignal.timeout(12000)});
+        if(!result.ok)return err('Verification temporarily unavailable.',503,origin);
+        const data=await result.json();
+        if(data.success!==true||data.hostname!=='nittinchughani.github.io'||data.action!=='echo_google_login')return err('Verification rejected.',403,origin);
+        return json({verified:true},200,origin);
+      }catch{return err('Verification could not complete.',503,origin);}
     }
     // Safe preflight: account verification only, no inference or guest consumption.
     if(pathname==='/api/account'){

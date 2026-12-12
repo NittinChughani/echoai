@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="./motion.css?v=resonance-3">
   <link rel="stylesheet" href="./lost-signal.css?v=1">
   <script defer src="./lost-signal.js?v=1"></script>
-  <script src="./config.js?v=analytics-2"></script>
+  <script src="./config.js?v=login-captcha-1"></script>
   <script defer src="./analytics.js?v=2"></script>
   <script defer src="./motion.js?v=resonance-4"></script>
   <script defer src="./file-engine.js?v=2"></script>
@@ -28,7 +28,8 @@
   <script defer src="./hyperframes-export.js?v=1"></script>
   <script defer src="./chat-video.js?v=3"></script>
   <script defer src="./storage-scope.js?v=1"></script>
-  <script defer src="./auth.js?v=perf-1"></script>
+  <script defer src="./login-captcha.js?v=1"></script>
+  <script defer src="./auth.js?v=login-captcha-1"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./workspace-plus.css?v=8">
   <script defer src="./backup.js?v=5"></script>
@@ -244,7 +245,7 @@
       <div class="profile-fields"><label>Display name<input id="echo-profile-name" type="text" maxlength="80" autocomplete="off" placeholder="Your name"></label><label>Age (optional)<input id="echo-profile-age" type="number" min="1" max="120" step="1" placeholder="Not set"></label><label class="profile-email">Google email<input id="echo-profile-email" type="email" readonly></label></div>
       <p class="profile-local-note">Profile preferences and your picture are saved only on this browser for this account. Age is optional and does not control feature eligibility. Your Google account information is unchanged.</p>
       <div class="profile-photo-actions"><button type="button" id="echo-profile-save" class="primary-btn">Save profile</button><span id="echo-profile-status" role="status"></span></div>
-    </section><div class="source-footer"><button type="button" id="echo-google" class="primary-btn google-signin"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5.2h6.7c3.9-3.6 5.9-8.9 5.9-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.7-4.6L31 34.2c-1.9 1.3-4.2 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.7v5.3C9.1 39.6 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.8a12 12 0 0 1 0-7.6v-5.3H5.7a20 20 0 0 0 0 18.2z"/><path fill="#EA4335" d="M24 11.8c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.9 29.5 4 24 4 16 4 9.1 8.4 5.7 14.9l6.9 5.3C14.2 15.4 18.7 11.8 24 11.8z"/></svg><span>Continue with Google</span></button><button type="button" id="echo-retry-verification" class="secondary-btn" hidden>Retry verification</button><button type="button" id="echo-signout" class="secondary-btn" hidden>Sign out</button><button type="button" id="echo-delete-account" class="secondary-btn danger-text" hidden>Delete account</button></div>
+    </section><div id="echo-login-captcha" hidden><div id="echo-login-widget"></div><p id="echo-login-captcha-status" role="status" aria-live="polite"></p><button type="button" id="echo-login-captcha-retry" class="secondary-btn" hidden>Retry verification</button></div><div class="source-footer"><button type="button" id="echo-google" class="primary-btn google-signin"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5.2h6.7c3.9-3.6 5.9-8.9 5.9-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.7-4.6L31 34.2c-1.9 1.3-4.2 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.7v5.3C9.1 39.6 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.8a12 12 0 0 1 0-7.6v-5.3H5.7a20 20 0 0 0 0 18.2z"/><path fill="#EA4335" d="M24 11.8c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.9 29.5 4 24 4 16 4 9.1 8.4 5.7 14.9l6.9 5.3C14.2 15.4 18.7 11.8 24 11.8z"/></svg><span>Continue with Google</span></button><button type="button" id="echo-retry-verification" class="secondary-btn" hidden>Retry verification</button><button type="button" id="echo-signout" class="secondary-btn" hidden>Sign out</button><button type="button" id="echo-delete-account" class="secondary-btn danger-text" hidden>Delete account</button></div>
     <section id="echo-delete-confirm" class="echo-delete-confirm" hidden aria-label="Confirm account deletion"><h3>Delete your ECHO account</h3><p>This permanently removes your ECHO Firebase account and this account’s local profile, conversations and preferences on this browser. Export any conversations you want to keep first. If a cloud snapshot exists, explicitly delete it in ECHO Studio before deleting the account. Your Google account, signed-out history and other accounts are unaffected. Type <strong>DELETE</strong> to confirm.</p><label for="echo-delete-word">Confirmation</label><input id="echo-delete-word" type="text" autocomplete="off" spellcheck="false" placeholder="DELETE" maxlength="6"><div class="profile-photo-actions"><button type="button" id="echo-delete-final" class="secondary-btn danger-text" disabled>Delete permanently</button><button type="button" id="echo-delete-cancel" class="secondary-btn">Cancel</button></div></section>
   </dialog>
 </body>
