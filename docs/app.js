@@ -60,7 +60,6 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   const RECOVERY_DELAYS = [0,2500,8000,12000];
   const TOTAL_RESPONSE_MS = 150000;
   let healthVersion=0,healthRequest=0,imageAvailable=false,healthError=null,capabilityState='checking';
-  let healthController=null,lastHealthCheck=0;
   const accountInitializing=()=>window.EchoAuth?.initializing?.()===true;
   const IMAGE_UNAVAILABLE='Image generation is not available yet.';
   const imageAccess=()=>imageAvailable&&window.EchoAuth?.signedIn()===true;
@@ -1046,7 +1045,6 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
   async function checkHealth(){
     if(generating)return;
     const request=++healthRequest;
-    healthController?.abort();healthController=null;lastHealthCheck=Date.now();
     capabilityState='checking';imageAvailable=false;healthError=null;updateSend();
     if(!useCloudflare){capabilityState='unavailable';updateSend();setPresence('ready','Free AI · limited','Anonymous hosted AI; provider limits apply.');return;}
     if(!isValidApi){capabilityState='unavailable';updateSend();setPresence('limited','AI setup needed','The owner needs to configure the Worker URL.');return;}
@@ -1054,13 +1052,11 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     setPresence('checking','Connecting…','Checking gateway, not running inference.');
     const version=healthVersion;
     for(let i=0;i<2;i++){
-      const ctl=new AbortController();healthController=ctl;
-      const timer=setTimeout(()=>ctl.abort(),i===0?4000:8000);
+      const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
       try{
         const res=await fetch(apiUrl('/api/health'),{cache:'no-store',signal:ctl.signal});
         if(!res.ok)throw window.EchoErrors.error(res.status,'The ECHO gateway could not complete the health check.');
         const status=await res.json();
-        if(typeof status?.ready!=='boolean')throw Error('Unexpected gateway response.');
         if(request!==healthRequest||navigator.onLine===false)return;
         window.EchoAuth?.updateRequired(status.visitorsNeedLogin,status.accountSetupReady);window.EchoPlus?.backupReady(status.encryptedBackup===true);
         workspace.setVision(status.ready===true&&status.vision===true);
@@ -1073,9 +1069,9 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
         if(request!==healthRequest)return;
         if(i===1||version!==healthVersion||generating){capabilityState='unavailable';imageAvailable=false;updateSend();}
         if(version!==healthVersion||generating)return;
-        if(i===1){const kind=navigator.onLine===false?'offline':e?.name==='AbortError'?'timeout':e?.httpStatus?'service':'network';const message=kind==='offline'?'Your browser is offline.':kind==='service'?'The gateway returned an HTTP error.':kind==='timeout'?'The gateway did not respond in time.':'ECHO could not reach its AI gateway from this browser.';healthError={httpStatus:e?.httpStatus,message,kind};setPresence('recovering','Connection paused','Your chats are saved. Check the connection, or ask your network administrator if access is restricted.');return;}
-      }finally{clearTimeout(timer);if(healthController===ctl)healthController=null;}
-      await new Promise(resolve=>setTimeout(resolve,600));
+        if(i===1){healthError={httpStatus:e?.httpStatus,message:'The gateway could not be reached. Try checking the connection again.',kind:navigator.onLine===false?'offline':e?.name==='AbortError'?'timeout':'network'};setPresence('recovering','Connection paused','Sending a message will retry the connection.');return;}
+      }finally{clearTimeout(timer);}
+      await new Promise(resolve=>setTimeout(resolve,2500));
       if(request!==healthRequest||version!==healthVersion||generating){if(request===healthRequest){capabilityState='unavailable';updateSend();}return;}
     }
   }
@@ -1114,8 +1110,7 @@ Be accurate, honest about uncertainty, and helpful. Use Markdown when useful. Do
     $('reasoning-effort').addEventListener('change',()=>{const value=$('reasoning-effort').value;if(['low','medium','high'].includes(value)){reasoningEffort=value;persist();}});
     bindModelPicker();
     window.addEventListener('online',()=>{if(!generating)void checkHealth();});
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!generating&&navigator.onLine!==false&&els.presence.dataset.state==='recovering'&&Date.now()-lastHealthCheck>=15000)void checkHealth();});
-    window.addEventListener('offline',()=>{healthRequest++;healthController?.abort();healthController=null;capabilityState='unavailable';imageAvailable=false;healthError={kind:'offline',message:'Reconnect to use ECHO.'};updateSend();setPresence('offline','Offline','Your browser is offline.');});
+    window.addEventListener('offline',()=>{healthRequest++;capabilityState='unavailable';imageAvailable=false;healthError={kind:'offline',message:'Reconnect to use ECHO.'};updateSend();setPresence('offline','Offline','Your browser is offline.');});
     els.theme.addEventListener('click',toggleTheme);
     $('model-info').addEventListener('click',()=>{ openPreferences(true); });
     $('open-settings').addEventListener('click',()=>openPreferences(false));
