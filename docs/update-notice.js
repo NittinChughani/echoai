@@ -5,7 +5,10 @@ const script=document.currentScript;if(!script||!window.fetch||document.getEleme
 const endpoint=new URL('release.json',script.src);
 if(endpoint.origin!==location.origin)return;
 const name='ECHO',interval=120000;
-let current=null,offered=null,dismissed=null,checking=false,lastCheck=0,dirty=false,timer=null;
+// A stamped page version represents the code actually loaded, even if the first network check fails.
+const validVersion=value=>typeof value==='string'&&/^[a-f0-9]{40,64}$/.test(value);
+const loadedVersion=script.dataset?.releaseVersion;
+let current=validVersion(loadedVersion)?loadedVersion:null,offered=null,dismissed=null,checking=false,lastCheck=0,dirty=false,timer=null;
 const card=document.createElement('section');card.id='site-release-notice';card.className='site-release-notice';card.hidden=true;card.setAttribute('aria-label','Software update');
 const label=document.createElement('span');label.className='site-release-label';label.textContent=name.toUpperCase()+' / UPDATE';
 const title=document.createElement('strong');title.textContent='A new version is available';
@@ -35,7 +38,7 @@ async function check(force=false){
   const response=await fetch(endpoint.href,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
   if(!response.ok)return;
   const data=await response.json();const version=data?.version;
-  if(typeof version!=='string'||!/^[a-f0-9]{40,64}$/.test(version))return;
+  if(!validVersion(version))return;
   if(current===null){current=version;return;}
   if(version===current){offered=null;card.hidden=true;return;}
   if(version===dismissed)return;

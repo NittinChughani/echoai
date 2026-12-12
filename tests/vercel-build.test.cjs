@@ -7,6 +7,12 @@ test('Vercel build creates root-relative error pages and valid release metadata,
  try{
   build(version,dir);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'release.json'),'utf8')),{version});
+  const deployed=fs.readFileSync(path.join(dir,'index.html'),'utf8');
+  assert.ok(deployed.includes('data-release-version="'+version+'"'));
+  assert.doesNotMatch(read('docs/index.html'),/data-release-version=/);
+  const next='b'.repeat(40);build(next,dir);
+  assert.ok(fs.readFileSync(path.join(dir,'index.html'),'utf8').includes('data-release-version="'+next+'"'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'release.json'),'utf8')),{version:next});
   for(const name of ['404.html','error.html']){
    const html=fs.readFileSync(path.join(dir,name),'utf8');
    assert.doesNotMatch(html,/\/echoai\//);

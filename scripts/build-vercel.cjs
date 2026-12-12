@@ -9,6 +9,13 @@ function build(version,output=path.join(root,'dist')){
   const file=path.join(output,name);
   fs.writeFileSync(file,fs.readFileSync(file,'utf8').replaceAll('/echoai/','/'));
  }
+ const index=path.join(output,'index.html');
+ const html=fs.readFileSync(index,'utf8');
+ // Bind the version to the HTML that was actually loaded, not the first poll.
+ const marker=/<script defer src="\.\/update-notice\.js\?v=[^"]+"\s*><\/script>/g;
+ const matches=html.match(marker);
+ if(matches?.length!==1)throw Error('Expected exactly one update notice script.');
+ fs.writeFileSync(index,html.replace(marker,tag=>tag.replace('></script>',' data-release-version="'+version+'"></script>')));
  fs.writeFileSync(path.join(output,'release.json'),JSON.stringify({version})+'\n');
 }
 if(require.main===module){
