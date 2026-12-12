@@ -6,6 +6,7 @@
 const MAX_BACKUP_CIPHER=410000;
 const BACKUP_RETENTION_MS=30*24*60*60*1000;
 const SITE_ORIGIN = 'https://nittinchughani.github.io';
+const SITE_ORIGINS = new Set([SITE_ORIGIN,'https://chatecho.vercel.app']);
 // Use standard hosted models, subject to free-tier availability.
 const MAX_BODY_BYTES = 750_000;
 const MAX_VOICE_BASE64 = 1_000_000;
@@ -390,10 +391,10 @@ export default {
     const pathname = new URL(request.url).pathname;
     // A visitor who opens the worker's URL directly can see a simple health response.
     if (request.method === 'GET' && pathname === '/') {
-      return json({ service: 'ECHO AI backend', message: 'Website: https://nittinchughani.github.io/echoai/' }, 200, SITE_ORIGIN);
+      return json({ service: 'ECHO AI backend', message: 'Website: https://chatecho.vercel.app/' }, 200, SITE_ORIGIN);
     }
     // Only the GitHub Pages browser origin is allowed to use the API.
-    if (origin !== SITE_ORIGIN) {
+    if (!SITE_ORIGINS.has(origin)) {
       return err('This AI endpoint is for the ECHO website.', 403, SITE_ORIGIN);
     }
     if (request.method === 'OPTIONS') {

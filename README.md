@@ -10,13 +10,13 @@
 </p>
 
 <p align="center">
-  <a href="https://nittinchughani.github.io/echoai/"><img alt="Launch ECHO" src="https://img.shields.io/badge/LAUNCH_ECHO-236C51?style=for-the-badge&logo=googlechrome&logoColor=white"/></a>
+  <a href="https://chatecho.vercel.app/"><img alt="Launch ECHO" src="https://img.shields.io/badge/LAUNCH_ECHO-236C51?style=for-the-badge&logo=googlechrome&logoColor=white"/></a>
   <a href="https://github.com/NittinChughani/echoai"><img alt="Open source" src="https://img.shields.io/badge/OPEN_SOURCE-171923?style=for-the-badge&logo=github&logoColor=white"/></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-16A085?style=for-the-badge"/></a>
 </p>
 
 <p align="center">
-  <a href="https://nittinchughani.github.io/echoai/"><b>Try ECHO</b></a>
+  <a href="https://chatecho.vercel.app/"><b>Try ECHO</b></a>
   &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
